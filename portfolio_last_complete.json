@@ -1,40 +1,40 @@
 {
-  "updated_at": "2026-11-28T12:39:20.213887+09:00",
-  "date": "2026-11-28",
-  "price_data_updated_at": "2026-11-28T12:39:03.398312+09:00",
-  "usdjpy": 159.281,
+  "updated_at": "2026-11-29T11:44:57.022101+09:00",
+  "date": "2026-11-29",
+  "price_data_updated_at": "2026-11-29T11:44:40.799023+09:00",
+  "usdjpy": 159.515,
   "fx": {
-    "rate": 159.281,
-    "prev_rate": 159.215,
-    "curr_date": "2026-11-27",
-    "prev_date": "2026-11-26",
+    "rate": 159.515,
+    "prev_rate": 159.281,
+    "curr_date": "2026-11-28",
+    "prev_date": "2026-11-27",
     "source": "Yahoo Finance USDJPY=X",
     "stale": false
   },
-  "total_jpy": 35239036,
-  "known_total_jpy": 35239036,
+  "total_jpy": 35275854,
+  "known_total_jpy": 35275854,
   "complete": true,
   "status": "ok",
   "warnings": [],
-  "day_change_jpy": 437341,
-  "day_change_pct": 1.26,
+  "day_change_jpy": 36818,
+  "day_change_pct": 0.1,
   "comparisons": {
     "day": {
-      "base_date": "2026-11-27",
-      "base_jpy": 34801695,
-      "change_jpy": 437341,
-      "change_pct": 1.26,
-      "gross_change_jpy": 437341,
+      "base_date": "2026-11-28",
+      "base_jpy": 35239036,
+      "change_jpy": 36818,
+      "change_pct": 0.1,
+      "gross_change_jpy": 36818,
       "cash_flow_jpy": 0,
       "method": "quantity_change_at_current_price_estimate",
       "note": "数量差を当日価格で評価した概算。実際の入出金・配当・税手数料は未反映"
     },
     "week": {
-      "base_date": "2026-11-21",
+      "base_date": "2026-11-22",
       "base_jpy": 34021759,
-      "change_jpy": 1217277,
-      "change_pct": 3.58,
-      "gross_change_jpy": 1217277,
+      "change_jpy": 1254095,
+      "change_pct": 3.69,
+      "gross_change_jpy": 1254095,
       "cash_flow_jpy": 0,
       "method": "quantity_change_at_current_price_estimate",
       "note": "数量差を当日価格で評価した概算。実際の入出金・配当・税手数料は未反映"
@@ -50,9 +50,9 @@
       "prev_price": 158.36,
       "curr_price": 160.37,
       "change_pct": 1.27,
-      "prev_jpy": 7891759,
-      "curr_jpy": 7995239,
-      "usdjpy": 159.281,
+      "prev_jpy": 7895030,
+      "curr_jpy": 8006985,
+      "usdjpy": 159.515,
       "source": "Yahoo Finance close",
       "curr_date": "2026-11-27",
       "prev_date": "2026-11-25",
@@ -61,7 +61,7 @@
       "split_events": [],
       "change_jpy": null,
       "jpy_change_note": "株価・為替の基準日不一致、旧価格または分割要確認",
-      "weight_pct": 22.69
+      "weight_pct": 22.7
     },
     "VTI": {
       "name": "VTI 全米株式ETF",
@@ -70,9 +70,9 @@
       "prev_price": 353.2,
       "curr_price": 359.4,
       "change_pct": 1.76,
-      "prev_jpy": 10965774,
-      "curr_jpy": 11162890,
-      "usdjpy": 159.281,
+      "prev_jpy": 10970320,
+      "curr_jpy": 11179290,
+      "usdjpy": 159.515,
       "source": "Yahoo Finance close",
       "curr_date": "2026-11-27",
       "prev_date": "2026-11-25",
@@ -81,7 +81,7 @@
       "split_events": [],
       "change_jpy": null,
       "jpy_change_note": "株価・為替の基準日不一致、旧価格または分割要確認",
-      "weight_pct": 31.68
+      "weight_pct": 31.69
     },
     "HDV": {
       "name": "HDV 米国高配当ETF",
@@ -90,9 +90,9 @@
       "prev_price": 30.49,
       "curr_price": 30.64,
       "change_pct": 0.49,
-      "prev_jpy": 2402960,
-      "curr_jpy": 2415783,
-      "usdjpy": 159.281,
+      "prev_jpy": 2403956,
+      "curr_jpy": 2419332,
+      "usdjpy": 159.515,
       "source": "Yahoo Finance close",
       "curr_date": "2026-11-27",
       "prev_date": "2026-11-25",
@@ -110,9 +110,9 @@
       "prev_price": 633.93,
       "curr_price": 650.99,
       "change_pct": 2.69,
-      "prev_jpy": 1614899,
-      "curr_jpy": 1659045,
-      "usdjpy": 159.281,
+      "prev_jpy": 1615568,
+      "curr_jpy": 1661483,
+      "usdjpy": 159.515,
       "source": "Yahoo Finance close",
       "curr_date": "2026-11-27",
       "prev_date": "2026-11-25",
@@ -130,9 +130,9 @@
       "prev_price": 34.83,
       "curr_price": 37.57,
       "change_pct": 7.87,
-      "prev_jpy": 5545,
-      "curr_jpy": 5984,
-      "usdjpy": 159.281,
+      "prev_jpy": 5548,
+      "curr_jpy": 5993,
+      "usdjpy": 159.515,
       "source": "Yahoo Finance close",
       "curr_date": "2026-11-27",
       "prev_date": "2026-11-25",
@@ -1135,7 +1135,7 @@
           "jpy": 3477049
         }
       ],
-      "weight_pct": 9.32
+      "weight_pct": 9.31
     },
     "04311181": {
       "name": "iFreeNEXT FANG+",
@@ -1631,7 +1631,7 @@
           "jpy": 3684084
         }
       ],
-      "weight_pct": 8.98
+      "weight_pct": 8.97
     },
     "8931224C": {
       "name": "SBI S 米国高配当(年4回)",
@@ -2127,7 +2127,7 @@
           "jpy": 2419644
         }
       ],
-      "weight_pct": 7.45
+      "weight_pct": 7.44
     },
     "79314186": {
       "name": "イノベーションAI",
@@ -3142,9 +3142,9 @@
       "split_events": [],
       "type": "個別株",
       "missing": false,
-      "curr_jpy": 1821754,
+      "curr_jpy": 1824430,
       "prev_jpy": null,
-      "usdjpy": 159.281,
+      "usdjpy": 159.515,
       "unrealized_gain_usd": null,
       "unrealized_jpy": null,
       "unrealized_pct": null,
@@ -3384,6 +3384,15 @@
       "date": "2026-11-28",
       "total_jpy": 35239036,
       "usdjpy": 159.281,
+      "cash_flow_jpy": 0,
+      "complete": true,
+      "stale": false,
+      "cash_flow_method": "quantity_change_at_current_price_estimate"
+    },
+    {
+      "date": "2026-11-29",
+      "total_jpy": 35275854,
+      "usdjpy": 159.515,
       "cash_flow_jpy": 0,
       "complete": true,
       "stale": false,
@@ -4418,6 +4427,14 @@
       "cash_flow_jpy": 0,
       "complete": true,
       "stale": false
+    },
+    {
+      "date": "2026-11-29",
+      "total_jpy": 33451424,
+      "usdjpy": 159.515,
+      "cash_flow_jpy": 0,
+      "complete": true,
+      "stale": false
     }
   ],
   "history_note": "統合資産の履歴は初回取得から。旧11銘柄の履歴はlegacy_historyに保存し接続しません",
@@ -4427,16 +4444,16 @@
     "largest_holding": {
       "symbol": "VTI",
       "name": "VTI 全米株式ETF",
-      "pct": 31.68
+      "pct": 31.69
     },
     "category_weights_pct": {
-      "etf": 65.95,
-      "fund": 28.88,
+      "etf": 65.97,
+      "fund": 28.85,
       "stocks": 5.17
     },
     "direct_usd_exposure": {
-      "value_jpy": 25060695,
-      "weight_pct": 71.12,
+      "value_jpy": 25097513,
+      "weight_pct": 71.15,
       "per_yen_jpy": 157336,
       "note": "USD建て直接保有のみ・株価固定。投信内部の為替・ヘッジ効果は未算出"
     },
