@@ -1,0 +1,72 @@
+{
+ "date": "2026-12-01",
+ "generated_at": "2026-12-02T16:28:06",
+ "max_cards": 2,
+ "adopted": [
+  {
+   "ticker": "^GSPC",
+   "name": "S&P500",
+   "theme": "指数",
+   "headline": "材料待ち S&P500 +0.81%",
+   "conclusion": "値動きはあったが裏取りが揃わず見送り",
+   "score": null,
+   "score_parts": null,
+   "n_media": 0,
+   "sns_heat": 0.0,
+   "slot": 1,
+   "template_id": "T2",
+   "topic_tag": "quiet",
+   "numbers": [
+    {
+     "label": "S&P500",
+     "value": "+0.81%",
+     "sub": "7,404",
+     "source": "yfinance終値",
+     "asof": "2026-12-01"
+    },
+    {
+     "label": "ナスダック",
+     "value": "+1.31%",
+     "sub": "24,800",
+     "source": "yfinance終値",
+     "asof": "2026-12-01"
+    },
+    {
+     "label": "ドル円",
+     "value": "+0.03%",
+     "sub": "159.61円",
+     "source": "yfinance終値",
+     "asof": "2026-12-01"
+    },
+    {
+     "label": "米10年金利",
+     "value": "+13bp",
+     "sub": "5.05%",
+     "source": "yfinance終値",
+     "asof": "2026-12-01"
+    }
+   ],
+   "files": [
+    "/home/runner/work/asset-tracker/asset-tracker/morning-brief/out/2026-12-01_1.png",
+    "/home/runner/work/asset-tracker/asset-tracker/morning-brief/out/2026-12-01_1.txt"
+   ]
+  }
+ ],
+ "skipped": [
+  {
+   "ticker": "^TNX",
+   "score": 0.336,
+   "unmet": [
+    "スコア0.34が閾値0.45未満（材料薄）"
+   ]
+  },
+  {
+   "ticker": "AVGO",
+   "score": 0.3343,
+   "unmet": [
+    "スコア0.33が閾値0.45未満（材料薄）"
+   ]
+  }
+ ],
+ "note": "quiet_day:gate_failed"
+}
