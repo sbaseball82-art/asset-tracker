@@ -1,22 +1,22 @@
 {
-  "date": "2026-12-01",
+  "date": "2026-12-03",
   "events": [
     {
-      "title": "U.S. productivity slows down in fourth quarter while unit labor costs accelerate",
+      "title": "Commerce Sec. Lutnick will sit for ‘transcribed interview’ before Senate banking on Dec. 17",
       "detail": "",
-      "dir": "down",
+      "dir": "flat",
       "cat": "指数"
     },
     {
-      "title": "Jobless claims stay low in latest week",
+      "title": "Mortgage refinance demand plunges 13%, even as rates briefly fall back",
       "detail": "",
-      "dir": "flat",
+      "dir": "down",
       "cat": "マクロ"
     },
     {
-      "title": "Trainline boosts guidance for the second time this year",
+      "title": "Huang jokes about his ouster on stage from GTC DC: ‘I missed Nvidia for like two weeks’",
       "detail": "",
-      "dir": "up",
+      "dir": "flat",
       "cat": "個別"
     }
   ]
