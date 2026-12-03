@@ -1,10 +1,10 @@
 [
  {
   "slot": 1,
-  "template_id": "T2",
-  "topic_tag": "quiet",
-  "ticker": "^GSPC",
-  "score": null,
-  "headline": "材料待ち S&P500 +0.81%"
+  "template_id": "T5",
+  "topic_tag": "fx",
+  "ticker": "JPY=X",
+  "score": 0.4689,
+  "headline": "ドル円小幅高 +1%"
  }
 ]
