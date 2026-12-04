@@ -1,6 +1,6 @@
 {
- "market_day": "2026-12-02",
+ "market_day": "2026-12-03",
  "cards": 1,
- "quiet_day": false,
- "generated_at": "2026-12-03T20:46:03"
+ "quiet_day": true,
+ "generated_at": "2026-12-04T10:27:01"
 }
