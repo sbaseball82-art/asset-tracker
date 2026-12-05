@@ -57,25 +57,47 @@ function renderAttribution(ok){
  }
  if(a.excluded?.length){const d=el('details');d.append(el('summary','未算出銘柄と理由'));for(const r of a.excluded)line(d,r.symbol,r.reason);quotes.append(d);}
 }
+function dividendHeadline(box,d){
+ const complete=d?.status==='complete'&&finite(d.annual_jpy), partial=d?.status==='partial'&&finite(d.covered_annual_jpy);
+ const label=el('p',complete?'年間参考額（税引前）':partial?'取得済み分の年間参考額（税引前）':'年間参考額（税引前）');label.className='muted';box.append(label);
+ const hero=el('div',complete?yen(d.annual_jpy):partial?yen(d.covered_annual_jpy):'未算出');hero.className='hero small positive';box.append(hero);
+ if(complete||partial){
+  line(box,complete?'月平均換算':'取得済み分・月平均換算',yen((complete?d.annual_jpy:d.covered_annual_jpy)/12));
+  const coverage=el('p','取得確認 '+d.covered_count+'/'+d.holding_count+'商品（評価額ベース '+pct(d.coverage_pct)+'）');coverage.className=complete?'muted':'warning';box.append(coverage);
+  if(finite(d.coverage_pct)){const p=el('progress');p.max=100;p.value=Math.max(0,Math.min(100,d.coverage_pct));p.setAttribute('aria-label','配当データの取得確認率');box.append(p);}
+  if(partial)box.append(el('p','一部のみ取得。全体の年間配当額ではありません。'));
+ }else{box.append(el('p','検証済み配当・分配金データが不足しています。0円とは異なります。'));}
+}
 function renderDividends(ok){
- const box=$('dividendSummary');box.replaceChildren();
+ const box=$('dividendSummary'),home=$('dividendHome');box.replaceChildren();home.replaceChildren();
  const d=ok?data?.dividends:null;
- if(!d||!Array.isArray(d.rows)||!d.rows.length){
-  box.append(el('p','検証済み配当・分配金データが不足しています。年間額は未算出です。'));return;
+ dividendHeadline(home,d);
+ // The all-product total remains explicitly unknown whenever coverage is partial.
+ line(box,'全商品の年間参考額',yen(d?.annual_jpy));
+ dividendHeadline(box,d);
+ if(d?.period_start&&d?.as_of){const p=el('p',d.period_start+' ～ '+d.as_of);p.className='muted';box.append(p);}
+ if(Array.isArray(d?.rows)&&d.rows.length){
+  box.append(el('h3','銘柄別・年間参考額'));
+  const max=Math.max(1,...d.rows.map(r=>r.annual_jpy));
+  for(const r of d.rows){
+   const name=data.holdings?.find(h=>h.symbol===r.symbol)?.name||r.symbol;
+   line(box,name,yen(r.annual_jpy));
+   const bar=el('progress');bar.max=max;bar.value=r.annual_jpy;bar.className='dividendBar';bar.setAttribute('aria-label',r.symbol+' 年間参考額');box.append(bar);
+   const sub=el('p','利回り '+pct(r.yield_pct)+' ／ 権利落ち '+(r.event_count??'未確認')+'回'+(r.latest_ex_date?' ／ 直近 '+r.latest_ex_date:''));sub.className='muted';box.append(sub);
+  }
  }
- box.append(el('p',d.period_start+' ～ '+d.as_of));
- const cov=el('p','検算対象 '+d.covered_count+'/'+d.holding_count+'商品（評価額ベース '+pct(d.coverage_pct)+'）');
- cov.className=d.status==='complete'?'muted':'warning';box.append(cov);
- line(box,'全商品の年間参考額',yen(d.annual_jpy));
- if(d.status==='complete'&&finite(d.annual_jpy))line(box,'月平均換算（参考）',yen(d.annual_jpy/12));
- else {line(box,'取得済み商品の参考額',yen(d.covered_annual_jpy));box.append(el('p','一部のみ取得。全体の年間配当額ではありません。'));}
- for(const r of d.rows)line(box,r.symbol+'（'+pct(r.yield_pct)+'）',yen(r.annual_jpy));
- if(d.excluded?.length){const detail=el('details');detail.append(el('summary','未算出銘柄と理由'));for(const r of d.excluded)line(detail,r.symbol,r.reason);box.append(detail);}
+ if(Array.isArray(d?.monthly)&&d.monthly.length){
+  box.append(el('h3','権利落ち月別の参考額'));
+  const hint=el('p','取得済み商品の過去の権利落ち日で集計。入金月・将来の予定ではありません。最初と最後の月は期間の一部だけを含む場合があります。');hint.className='muted';box.append(hint);
+  const max=Math.max(1,...d.monthly.map(m=>m.covered_jpy));
+  for(const m of d.monthly){line(box,m.month,yen(m.covered_jpy));const bar=el('progress');bar.max=max;bar.value=m.covered_jpy;bar.className='dividendBar';bar.setAttribute('aria-label',m.month+' 権利落ち月別参考額');box.append(bar);}
+ }
+ if(d?.excluded?.length){const detail=el('details');detail.open=!d.rows?.length;detail.append(el('summary','未算出銘柄と理由（'+d.excluded.length+'件）'));for(const r of d.excluded)line(detail,r.symbol,r.reason);box.append(detail);}
 }
 function render(){
  const total=current(),ok=total!==null;
  set('total',ok?yen(total):'算出保留');set('status',ok?'公開データを反映':'データ要確認');
- set('asof','取得日時 '+(data?.updated_at||'不明'));set('quality',data?.status==='degraded'?'旧価格等を含むため算出保留':data?.complete===false?'価格不足':data&&!snapshotFresh()?'更新日時が古いか不正なため算出保留':data?'価格基準日・更新日時をご確認ください。':'公開データ未取得');
+ set('asof','取得日時 '+(Number.isFinite(Date.parse(data?.updated_at))?new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(data.updated_at))+' JST':'不明'));set('quality',data?.status==='degraded'?'旧価格等を含むため算出保留':data?.complete===false?'価格不足':data&&!snapshotFresh()?'更新日時が古いか不正なため算出保留':data?'価格基準日・更新日時をご確認ください。':'公開データ未取得');
  const day=data?.comparisons?.day;set('day',ok&&day?'前日比 '+sign(day.change_jpy)+'（'+pct(day.change_pct)+'）':'前日比 未確認');$('day').className=ok&&finite(day?.change_jpy)?day.change_jpy>=0?'positive':'negative':'muted';
  const goals=$('goals');goals.replaceChildren();for(const target of [1e8,2e8,3e8]){line(goals,target/1e8+'億円',ok?pct(total/target*100):'未確認');if(ok){const p=el('progress');p.max=target;p.value=Math.min(total,target);p.setAttribute('aria-label',target/1e8+'億円への進捗');goals.append(p);}}
  const comps=$('comparisons');comps.replaceChildren();for(const [k,l] of [['day','前日'],['week','先週'],['month','先月'],['ytd','年初来']]){const c=ok?data.comparisons?.[k]:null;line(comps,l,c?sign(c.change_jpy)+' / '+pct(c.change_pct):'未確認');if(c){line(comps,'　総額差 / 概算拠出',sign(c.gross_change_jpy)+' / '+sign(c.cash_flow_jpy));}}
@@ -86,13 +108,14 @@ function render(){
  const brief=$('brief');brief.replaceChildren();
  if(ok){brief.append(el('p','公開投資資産は'+yen(total)+'です。'));if(finite(day?.change_jpy))brief.append(el('p','前日比（概算拠出調整後）は'+sign(day.change_jpy)+'。'));const top=[...rows].filter(r=>finite(r.change_pct)&&!r.stale&&!r.missing).sort((a,b)=>Math.abs(b.change_pct)-Math.abs(a.change_pct))[0];if(top)brief.append(el('p','現地通貨建て価格の絶対変動率が最大の保有商品：'+top.name+' '+pct(top.change_pct)+'（資産寄与額とは異なります）。'));}else brief.append(el('p','正常な公開データが未取得のため分析を保留します。'));
  postText=ok&&finite(day?.change_jpy)?'公開投資資産：'+yen(total)+'\n前日比：'+sign(day.change_jpy)+'（'+pct(day.change_pct)+'）\n基準：'+(data.date||'未確認')+'。数量変化による推定拠出を除いた概算。\n※公表データからの概算\n※記録・情報共有目的であり投資助言ではありません':'';
- aiText=ok?'次の公開データを分析してください。取得できない数値は推測せず、事実と仮定を分け、売買推奨はしないでください。\n'+JSON.stringify({date:data.date,total_jpy:total,comparisons:data.comparisons,holdings:rows,attribution:data.attribution??null}):'';
+ aiText=ok?'次の公開データを分析してください。取得できない数値は推測せず、事実と仮定を分け、売買推奨はしないでください。\n'+JSON.stringify({date:data.date,total_jpy:total,comparisons:data.comparisons,holdings:rows,attribution:data.attribution??null,dividends:data.dividends??null}):'';
  $('aiManual').value=aiText;$('aiFallback').hidden=true;$('aiFallback').open=false;
  set('post',postText||'確認できる前日比データがないため投稿案を生成しません。');$('copyPost').disabled=!postText;$('copyAI').disabled=!aiText;
  renderChart();updatePlan();
 }
 async function refresh(){const id=++refreshId;try{const r=await fetch('./data/portfolio.json',{cache:'no-store'});if(!r.ok)throw Error('HTTP');const next=await r.json();if(next.schema_version!==1)throw Error('schema');if(id!==refreshId)return;data=next;render();}catch(e){if(id!==refreshId)return;data=null;render();set('status','取得失敗・要確認');}}
 for(const b of document.querySelectorAll('nav button'))b.addEventListener('click',()=>{for(const s of document.querySelectorAll('main>section'))s.hidden=s.id!==b.dataset.tab;for(const n of document.querySelectorAll('nav button'))n.removeAttribute('aria-current');b.setAttribute('aria-current','page');window.scrollTo(0,0);});
+$('openDividends').addEventListener('click',()=>{document.querySelector('nav button[data-tab="analysis"]').click();$('dividendDetailCard').scrollIntoView({block:'start'});});
 for(const id of [...ids,'verified'])$(id).addEventListener('input',()=>{if(id.startsWith('asset'))$('verified').checked=false;updatePlan();});
 $('applyCapacity').addEventListener('click',()=>{const cap=investmentCapacity(parseAmount($('net').value),parseAmount($('expenses').value));if(cap!==null&&cap>=0){$('annual').value=String(cap);updatePlan();}});
 const storageKey='asset-log-pro:private:encrypted:v1';
