@@ -2,6 +2,7 @@ import copy
 import unittest
 from src.portfolio_dividends import analyze_dividends, year_start
 from datetime import date
+from scripts.fetch_public_dividends import checked_events
 
 def inputs():
     p={"date":"2026-12-05","complete":True,"status":"ok","total_jpy":200000,
@@ -20,6 +21,9 @@ class DividendTest(unittest.TestCase):
         self.assertEqual(a["annual_jpy"],3200)
         self.assertEqual(a["coverage_pct"],100)
         self.assertEqual(a["rows"][0]["yield_pct"],2)
+        self.assertEqual(sum(m["covered_jpy"] for m in a["monthly"]),3200)
+        self.assertEqual(next(m["covered_jpy"] for m in a["monthly"] if m["month"]=="2026-06"),3000)
+        self.assertEqual(a["rows"][0]["latest_ex_date"],"2026-06-01")
     def test_missing_fund_not_zero(self):
         p,f=inputs(); del f["instruments"]["F"];a=analyze_dividends(p,f)
         self.assertEqual(a["status"],"partial")
@@ -48,6 +52,18 @@ class DividendTest(unittest.TestCase):
     def test_private_not_exported(self):
         p,f=inputs(); p["salary"]="PRIVATE_SENTINEL"; f["instruments"]["ABC"]["source"]="PRIVATE_SENTINEL"
         self.assertNotIn("PRIVATE_SENTINEL",str(analyze_dividends(p,f)))
+    def test_session_coverage(self):
+        days=[date(2026,12,d) for d in (1,2,3,4)]
+        self.assertEqual(checked_events(days,[10]*4,[0,1,0,0],[0]*4,days),[{"ex_date":"2026-12-02","amount":1}])
+        for actual in (days[:-1],days[:1]+days[2:],days[:2]+days[1:]):
+            self.assertIsNone(checked_events(actual,[10]*len(actual),[1]*len(actual),[0]*len(actual),days))
+        self.assertIsNone(checked_events(days,[10]*4,[0,1,0,0],[0,0,1,0],days))
+        self.assertIsNone(checked_events(days,[10]*4,[0]*4,[0]*4,days))
+    def test_all_exclusions_and_no_feed(self):
+        p,f=inputs();self.assertEqual(len(analyze_dividends(p)["excluded"]),2)
+        f["instruments"]={};a=analyze_dividends(p,f)
+        self.assertEqual(len(a["excluded"]),2);self.assertIsNone(a["annual_jpy"])
+        self.assertEqual(a["monthly"],[])
     def test_leap_day(self):
         self.assertEqual(year_start(date(2024,2,29)),date(2023,3,1))
 if __name__=="__main__":
