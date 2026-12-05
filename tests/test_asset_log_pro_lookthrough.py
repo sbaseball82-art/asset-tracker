@@ -3,11 +3,11 @@ import unittest
 from src.portfolio_lookthrough import build_lookthrough
 
 def holding(symbol,value,category="etf"):
-    return {"symbol":symbol,"name":symbol,"category":category,"curr_jpy":value,"stale":False,"missing":False}
+    return {"symbol":symbol,"name":symbol,"category":category,"curr_jpy":value,"curr_date":"2026-12-04","stale":False,"missing":False}
 def public(rows):
     return {"complete":True,"status":"ok","date":"2026-12-05","total_jpy":sum(r["curr_jpy"] for r in rows),"holdings":rows}
 def feed():
-    return {"is_sample":False,"instruments":{"QQQ":{"verified":True,"instrument":"QQQ","date_kind":"issuer_holdings","source_url":"https://www.invesco.com/example","as_of":"2026-12-04","items":[{"ticker":"FTNT" if i==0 else "T"+str(i),"weight_pct":1} for i in range(100)]}}}
+    return {"is_sample":False,"instruments":{"QQQ":{"verified":True,"instrument":"QQQ","date_kind":"issuer_holdings","source_url":"https://www.invesco.com/example","as_of":"2026-12-04","items":[{"ticker":"FTNT" if i==0 else "T"+str(i),"weight_pct":1,"asset_class":"Equity"} for i in range(100)]}}}
 class LookthroughTest(unittest.TestCase):
     def test_direct_and_unknown_not_ranked(self):
         d=build_lookthrough(public([holding("FTNT",10,"stocks"),holding("QQQ",80),holding("DRAM",10)]))
@@ -33,6 +33,34 @@ class LookthroughTest(unittest.TestCase):
         d=build_lookthrough(p,f);self.assertEqual(d["status"],"warning");self.assertAlmostEqual(d["uncovered_jpy"],7)
         p=public([holding("QQQ",99),holding("VTI",1)])
         self.assertEqual(build_lookthrough(p,feed())["status"],"unavailable")
+    def test_price_dates(self):
+        p=public([holding("FTNT",10,"stocks"),holding("QQQ",90)])
+        d=build_lookthrough(p,feed())
+        self.assertEqual(d["sources"]["FTNT"]["as_of"],"2026-12-04")
+        self.assertEqual(d["holdings"][0]["price_date"],"2026-12-04")
+        p["holdings"][0]["curr_date"]="2026-12-03"
+        d=build_lookthrough(p,feed())
+        self.assertTrue(d["mixed_price_dates"]);self.assertEqual(d["positions"],[])
+        p["holdings"][0]["curr_date"]="2026-11-01"
+        with self.assertRaises(ValueError):build_lookthrough(p,feed())
+        p=public([holding("QQQ",100)]);f=feed();f["instruments"]["QQQ"]["as_of"]="2026-12-05"
+        self.assertEqual(build_lookthrough(p,f)["status"],"unavailable")
+    def test_non_equity_remains_uncovered(self):
+        p=public([holding("QQQ",100)]);f=feed()
+        f["instruments"]["QQQ"]["items"][0].update(ticker="USD",asset_class="Cash")
+        d=build_lookthrough(p,f)
+        self.assertAlmostEqual(d["covered_jpy"],99)
+        self.assertAlmostEqual(d["uncovered_jpy"],1)
+        self.assertFalse(any(r["ticker"]=="USD" for r in d["positions"]))
+        f["instruments"]["QQQ"]["items"][0].update(asset_class="Equity",sector="Cash")
+        self.assertEqual(build_lookthrough(p,f)["status"],"unavailable")
+    def test_fang_weights(self):
+        p=public([holding("04311181",100,"fund")])
+        rec={"verified":True,"instrument":"FANGPLUS","date_kind":"issuer_holdings","source_url":"https://www.ice.com/example","as_of":"2026-12-04","items":[{"ticker":"T"+str(i),"asset_class":"Equity","weight_pct":10} for i in range(10)]}
+        f={"is_sample":False,"instruments":{"FANGPLUS":rec}}
+        self.assertEqual(build_lookthrough(p,f)["status"],"ready")
+        for i,r in enumerate(rec["items"]):r["weight_pct"]=91 if i==0 else 1
+        self.assertEqual(build_lookthrough(p,f)["status"],"unavailable")
     def test_bad_total_or_duplicate(self):
         p=public([holding("QQQ",100)]);p["total_jpy"]=101
         with self.assertRaises(ValueError):build_lookthrough(p,feed())
