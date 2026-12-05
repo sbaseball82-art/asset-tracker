@@ -12,6 +12,7 @@ from pathlib import Path
 import re
 import sys
 from urllib.request import Request, HTTPRedirectHandler, build_opener
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -30,55 +31,72 @@ SOURCES={
     "FANGPLUS":"https://www.ice.com/api/productguide/info/nyse-fang-plus/constituents",
 }
 
+class ProbeError(ValueError):
+    """Only fixed internal reason codes may leave this process."""
+    def __init__(self,code):
+        self.code=code
+        super().__init__(code)
+
+def failure(exc):
+    if isinstance(exc,ProbeError):
+        return exc.code
+    if isinstance(exc,HTTPError):return "HTTP_FAILURE"
+    if isinstance(exc,(URLError,TimeoutError)):return "NETWORK_FAILURE"
+    if isinstance(exc,UnicodeError):return "DECODE_FAILURE"
+    if isinstance(exc,InvalidOperation):return "WEIGHT_INVALID"
+    if isinstance(exc,(ValueError,csv.Error)):return "PARSE_FAILURE"
+    return "UNEXPECTED_FAILURE"
+
 class SameOrigin(HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         old,new=urlparse(req.full_url),urlparse(newurl)
         if new.scheme!="https" or new.netloc!=old.netloc or new.username or new.password:
-            raise ValueError("cross-origin redirect refused")
+            raise ProbeError("REDIRECT_REFUSED")
         return super().redirect_request(req,fp,code,msg,headers,newurl)
 
 def retrieve(url):
     req=Request(url,headers={"User-Agent":"Mozilla/5.0 ASSET-LOG-PRO source diagnostic"})
     with build_opener(SameOrigin()).open(req,timeout=15) as response:
         raw=response.read(12_000_001)
-        if len(raw)>12_000_000:raise ValueError("oversized response")
+        if len(raw)>12_000_000:raise ProbeError("RESPONSE_TOO_LARGE")
         return raw.decode("utf-8-sig",errors="strict"),response.headers.get_content_type()
 
 def inspect_hdv(raw,price_date):
     rows=list(csv.reader(io.StringIO(raw)))
     if not rows or rows[0]!=["iShares Core High Dividend ETF"]:
-        raise ValueError("wrong fund identity")
+        raise ProbeError("FUND_ID_MISMATCH")
     dated=[r[1] for r in rows[:12] if len(r)==2 and r[0]=="Fund Holdings as of"]
-    if len(dated)!=1:raise ValueError("issuer holdings date missing or ambiguous")
-    dt=datetime.strptime(dated[0],"%b %d, %Y").date()
-    if not 0<=(price_date-dt).days<=MAX_AGE_DAYS:raise ValueError("holdings date outside permitted window")
+    if len(dated)!=1:raise ProbeError("DATE_MISSING")
+    try:dt=datetime.strptime(dated[0],"%b %d, %Y").date()
+    except ValueError:raise ProbeError("DATE_INVALID") from None
+    if not 0<=(price_date-dt).days<=MAX_AGE_DAYS:raise ProbeError("DATE_OUTSIDE_WINDOW")
     required={"Ticker","Name","Sector","Asset Class","Weight (%)","Market Value","Location","Currency"}
     headers=[i for i,r in enumerate(rows[:20]) if required.issubset(r)]
-    if len(headers)!=1:raise ValueError("holdings header missing or ambiguous")
+    if len(headers)!=1:raise ProbeError("HEADER_INVALID")
     idx=headers[0];header=rows[idx]
-    if len(header)!=len(set(header)):raise ValueError("duplicate header")
+    if len(header)!=len(set(header)):raise ProbeError("HEADER_DUPLICATE")
     seen=set();equities=0;zero_equity=0;non_equities=0;equity_weight=Decimal(0);total_weight=Decimal(0)
     for row in rows[idx+1:]:
         if not row or all(not x.strip() for x in row):continue
         # Stop at the issuer's explicit notice, not at an arbitrary malformed row.
         if len(row)==1 and row[0].startswith("The content contained herein is owned or licensed by BlackRock"):
             break
-        if len(row)!=len(header):raise ValueError("malformed holdings row")
+        if len(row)!=len(header):raise ProbeError("ROW_INVALID")
         record=dict(zip(header,row))
         ticker=record["Ticker"].strip().upper()
-        if not ticker or ticker in seen:raise ValueError("missing or duplicate ticker")
+        if not ticker or ticker in seen:raise ProbeError("TICKER_INVALID")
         seen.add(ticker)
         w=Decimal(record["Weight (%)"].strip().replace(",",""))
-        if not w.is_finite() or not 0<=w<=100:raise ValueError("invalid weight")
+        if not w.is_finite() or not 0<=w<=100:raise ProbeError("WEIGHT_INVALID")
         total_weight+=w
         if record["Asset Class"]=="Equity":
             if record["Sector"].strip().lower() in ("cash","cash and/or derivatives","currency","fixed income"):
-                raise ValueError("conflicting classification")
-            if not re.fullmatch(r"[A-Z0-9.\-/ ]+",ticker):raise ValueError("unrecognized equity ticker")
+                raise ProbeError("CLASSIFICATION_CONFLICT")
+            if not re.fullmatch(r"[A-Z0-9.\-/ ]+",ticker):raise ProbeError("EQUITY_ID_INVALID")
             equities+=1;equity_weight+=w
             zero_equity+=int(w==0)
         else:non_equities+=1
-    if equities<MINIMUM["HDV"] or equity_weight<=0:raise ValueError("insufficient equity rows")
+    if equities<MINIMUM["HDV"] or equity_weight<=0:raise ProbeError("EQUITY_COUNT_LOW")
     # Rounded issuer weights may exceed 100%. Report but never normalize or approve.
     return {"status":"parsed_review_required","issuer_holdings_as_of":dt.isoformat(),
         "valuation_price_date":price_date.isoformat(),"equity_count":equities,"zero_weight_equity_count":zero_equity,
@@ -99,14 +117,17 @@ def describe_shape(raw,content_type):
     return {"format":"text_or_csv","line_count":len(rows)}
 
 def main():
-    p=argparse.ArgumentParser();p.add_argument("--price-date",required=True,type=day);p.add_argument("--out",required=True,type=Path);a=p.parse_args()
+    p=argparse.ArgumentParser();p.add_argument("--price-date",required=True,type=day);p.add_argument("--out",required=True,type=Path);p.add_argument("--permitted-source",action="append",choices=sorted(SOURCES),default=[],help="Only for sources whose automated access/use permission has been independently confirmed.");a=p.parse_args()
     result={"kind":"holdings_source_probe_not_production","retrieved_at":datetime.now(timezone.utc).isoformat(),"sources":{}}
     for symbol,url in SOURCES.items():
+        if symbol not in a.permitted_source:
+            result["sources"][symbol]={"source_url":url,"status":"permission_review_required","production_eligible":False}
+            continue
         try:
             raw,content_type=retrieve(url)
             info=inspect_hdv(raw,a.price_date) if symbol=="HDV" else {"status":"response_review_required",**describe_shape(raw,content_type),"production_eligible":False}
         except Exception as exc:
-            info={"status":"unavailable","error_type":type(exc).__name__,"production_eligible":False}
+            info={"status":"unavailable","reason_code":failure(exc),"production_eligible":False}
         result["sources"][symbol]={"source_url":url,**info}
     with a.out.open("x",encoding="utf-8") as f:json.dump(result,f,ensure_ascii=False,indent=2)
     print(json.dumps(result,ensure_ascii=False))
