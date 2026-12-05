@@ -34,9 +34,12 @@ function renderChart(){
  if(h.length<2){set('chartCaption','検証済み履歴が不足しています。');return;}
  const vs=h.map(x=>x.total_jpy),lo=Math.min(...vs),hi=Math.max(...vs),span=hi-lo||1,dates=h.map(x=>Date.parse(x.date)),duration=dates.at(-1)-dates[0]||1;
  const svg=(tag,attrs)=>{const e=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);return e;};
- for(let i=1;i<=3;i++)box.append(svg('line',{x1:0,x2:320,y1:i*25,y2:i*25,stroke:'#26374d'}));
+ const left=48,right=311,top=12,bottom=113;
+ const axisText=(x,y,value,anchor)=>{const node=svg('text',{x,y,fill:'#a4b4c9','font-size':10,'text-anchor':anchor});node.textContent=value;box.append(node);};
+ for(let i=0;i<3;i++){const y=bottom-(bottom-top)*i/2;box.append(svg('line',{x1:left,x2:right,y1:y,y2:y,stroke:'#26374d'}));axisText(left-4,y+3,Math.round((lo+(hi-lo)*i/2)/10000).toLocaleString('ja-JP')+'万','end');}
+ axisText(left,137,h[0].date.slice(5).replace('-','/'),'start');axisText(right,137,h.at(-1).date.slice(5).replace('-','/'),'end');
  // Do not draw a line across missing or stale dates.
- for(let i=1;i<h.length;i++){if(dates[i]-dates[i-1]!==86400000)continue;const xy=j=>[(dates[j]-dates[0])/duration*310+5,90-(vs[j]-lo)/span*80];const [x1,y1]=xy(i-1),[x2,y2]=xy(i);box.append(svg('line',{x1,y1,x2,y2,stroke:'#51d1d0','stroke-width':2.5}));}
+ for(let i=1;i<h.length;i++){if(dates[i]-dates[i-1]!==86400000)continue;const xy=j=>[left+(dates[j]-dates[0])/duration*(right-left),bottom-(hi===lo?0.5:(vs[j]-lo)/span)*(bottom-top)];const [x1,y1]=xy(i-1),[x2,y2]=xy(i);box.append(svg('line',{x1,y1,x2,y2,stroke:'#51d1d0','stroke-width':2.5}));}
  set('chartCaption',h[0].date+' ～ '+h.at(-1).date+' ／ 最小 '+yen(lo)+'・最大 '+yen(hi)+'（欠損日は線を接続しません）');
 }
 function renderAttribution(ok){
