@@ -166,7 +166,14 @@ function render(){
  set('post',postText||'確認できる前日比データがないため投稿案を生成しません。');$('copyPost').disabled=!postText;$('copyAI').disabled=!aiText;
  renderChart();updatePlan();
 }
-async function refresh(){const id=++refreshId;try{const r=await fetch('./data/portfolio.json',{cache:'no-store'});if(!r.ok)throw Error('HTTP');const next=await r.json();if(next.schema_version!==1)throw Error('schema');if(id!==refreshId)return;data=next;render();}catch(e){if(id!==refreshId)return;data=null;render();set('status','取得失敗・要確認');}}
+async function fetchPublic(url){const r=await fetch(url,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});if(!r.ok)throw Error('HTTP');const next=await r.json();if(next.schema_version!==1)throw Error('schema');return next;}
+async function refresh(){const id=++refreshId;try{
+ let next,fallback=false;
+ if(location.hostname==='sbaseball82-art.github.io'&&location.pathname.startsWith('/asset-tracker/asset-log-pro/')){
+  try{next=await fetchPublic('https://raw.githubusercontent.com/sbaseball82-art/asset-tracker/gh-pages/asset-log-pro/data/portfolio.json');}catch(e){next=await fetchPublic('./data/portfolio.json');fallback=true;}
+ }else next=await fetchPublic('./data/portfolio.json');
+ if(id!==refreshId)return;data=next;render();if(fallback)set('status','自動更新先未取得・公開時点データ');
+ }catch(e){if(id!==refreshId)return;data=null;render();set('status','取得失敗・要確認');}}
 for(const b of document.querySelectorAll('nav button'))b.addEventListener('click',()=>{for(const s of document.querySelectorAll('main>section'))s.hidden=s.id!==b.dataset.tab;for(const n of document.querySelectorAll('nav button'))n.removeAttribute('aria-current');b.setAttribute('aria-current','page');window.scrollTo(0,0);});
 $('openDividends').addEventListener('click',()=>{document.querySelector('nav button[data-tab="analysis"]').click();$('dividendDetailCard').scrollIntoView({block:'start'});});
 for(const id of [...ids,'verified'])$(id).addEventListener('input',()=>{if(id.startsWith('asset'))$('verified').checked=false;updatePlan();});
