@@ -1,0 +1,4 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {groupedValues,seriesSegments} from '../app/charts.mjs';
+test('donut reconciles and never converts missing to zero',()=>{const rows=[{n:'A',v:80},{n:'B',v:20}];assert.deepEqual(groupedValues(rows,'n','v',100),[['A',80],['B',20]]);assert.equal(groupedValues(rows,'n','v',120),null);assert.equal(groupedValues([{n:'A',v:null}],'n','v',100),null);assert.equal(groupedValues([{n:'A',v:-1}],'n','v',100),null);});
+test('grouping preserves totals and duplicates',()=>{const r=groupedValues([{n:'A',v:5},{n:'A',v:7},{n:'B',v:2},{n:'C',v:1}],'n','v',15,1);assert.deepEqual(r,[['A',12],['その他（合算）',3]]);});
+test('line segments preserve missing dates and nulls',()=>{const p=[{x:1,y:4},{x:2,y:5},{x:4,y:6},{x:5,y:null},{x:6,y:0}];assert.deepEqual(seriesSegments(p,1).map(x=>x.length),[2,1,1]);});
