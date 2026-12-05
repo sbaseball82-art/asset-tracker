@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {parseAmount,registeredTotal,investmentCapacity,project,hitYear,instrumentLabel,allocationGroups} from '../app/model.mjs';
+import {parseAmount,registeredTotal,investmentCapacity,project,hitYear,instrumentLabel,allocationGroups,historyWindow,historyStats} from '../app/model.mjs';
 test('missing and zero differ',()=>{assert.equal(parseAmount(''),null);assert.equal(parseAmount('0'),0);assert.equal(parseAmount('-1'),null);assert.equal(parseAmount('Infinity'),null);});
 test('additional assets require explicit no-duplicate confirmation',()=>{assert.equal(registeredTotal(30000000,[100,null],false),null);assert.equal(registeredTotal(30000000,[100,null],true),31000000);assert.equal(registeredTotal(30000000,[null],true),null);assert.equal(registeredTotal(null,[100],true),null);});
 test('income capacity can be negative',()=>{assert.equal(investmentCapacity(100,120),-20);assert.equal(investmentCapacity(100,null),null);});
@@ -20,4 +20,10 @@ test('allocation groups only the three explicit Nasdaq products and shows all ot
  assert.equal(allocationGroups([{...rows[0],curr_jpy:null},...rows.slice(1)],total),null);
  assert.equal(allocationGroups([{...rows[0],stale:true},...rows.slice(1)],total),null);
  assert.equal(allocationGroups([{...rows[0],missing:true},...rows.slice(1)],total),null);
+});
+
+test('history window uses snapshot date, rejects invalid, duplicate and future days',()=>{
+ const r=(date,total_jpy,extra={})=>({date,total_jpy,complete:true,stale:false,...extra});
+ const rows=[r('2026-11-01',100),r('2026-11-29',150),r('2026-12-01',160),r('2026-12-02',170,{stale:true}),r('2026-12-03',180),r('2026-12-03',181),r('2026-12-05',200),r('2026-12-06',999),r('2026-02-30',999)];
+ const w=historyWindow(rows,'2026-12-05',7);assert.deepEqual(w.map(x=>x.date),['2026-11-29','2026-12-01','2026-12-05']);assert.equal(historyStats(w).change,50);assert.equal(historyStats(w).count,3);assert.equal(historyWindow(rows,'2026-12-05',null).length,4);assert.equal(historyWindow(rows,'bad',7).length,0);assert.equal(historyStats([w[0]]).change,null);assert.equal(historyStats([]),null);
 });
