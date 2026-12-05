@@ -4,6 +4,7 @@ on:
     paths:
       - 'app/**'
       - 'scripts/build_asset_log_pro.py'
+      - 'src/portfolio_attribution.py'
       - 'scripts/check_asset_log_pro_mobile.py'
       - 'tests/*asset_log_pro*'
       - '.github/workflows/asset_log_pro_preview.yml'
@@ -23,7 +24,7 @@ jobs:
         with:
           node-version: '22'
       - name: Test public export
-        run: python -m unittest discover -s tests -p test_asset_log_pro_export.py
+        run: python -m unittest discover -s tests -p 'test_asset_log_pro_*.py'
       - name: Test calculations and syntax
         run: |
           node --test tests/asset_log_pro_model.test.mjs
