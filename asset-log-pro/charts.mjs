@@ -1,0 +1,63 @@
+// Self-contained SVG charts. No network, no external libraries or HTML injection.
+const colors=['#51d1d0','#d9b66e','#739feb','#b6a0e7','#ef9d82','#8ccf9c','#e68fba','#92a9bd'];
+const ns='http://www.w3.org/2000/svg';
+const finite=v=>typeof v==='number'&&Number.isFinite(v);
+const money=v=>Math.round(v).toLocaleString('ja-JP')+'円';
+const txt=(tag,value)=>{const n=document.createElement(tag);n.textContent=value;return n;};
+function svg(tag,attrs={},value){const n=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));if(value!==undefined)n.textContent=value;return n;}
+function frame(label,w=320,h=180){const n=svg('svg',{viewBox:'0 0 '+w+' '+h,role:'img','aria-label':label,class:'viz-svg'});n.append(svg('title',{},label));return n;}
+export function groupedValues(rows,key,value,total,limit=6){
+ if(!Array.isArray(rows)||!rows.length||!finite(total)||total<=0||rows.some(r=>!finite(r[value])||r[value]<0||typeof r[key]!=='string'||!r[key]))return null;
+ const m=new Map();for(const r of rows)m.set(r[key],(m.get(r[key])||0)+r[value]);
+ const entries=[...m].filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);
+ if(Math.abs(entries.reduce((s,r)=>s+r[1],0)-total)>1)return null;
+ if(entries.length>limit){const rest=entries.splice(limit);entries.push(['その他（合算）',rest.reduce((s,r)=>s+r[1],0)]);}
+ return entries;
+}
+export function seriesSegments(points,step){
+ const out=[];let prev=null;
+ for(const p of points){if(!finite(p.x)||!finite(p.y)){prev=null;continue;}if(!prev||(step!==null&&p.x-prev.x!==step)||p.x<=prev.x)out.push([p]);else out.at(-1).push(p);prev=p;}
+ return out;
+}
+export function donut(box,entries,label,totalLabel){
+ if(!entries?.length||entries.some(r=>!finite(r[1])||r[1]<0))return false;
+ const total=entries.reduce((s,r)=>s+r[1],0);if(!finite(total)||total<=0)return false;
+ const wrap=document.createElement('div');wrap.className='viz-donut';
+ const chart=frame(label,200,200),radius=73,circ=2*Math.PI*radius;
+ chart.append(svg('circle',{cx:100,cy:100,r:radius,fill:'none',stroke:'#26374d','stroke-width':24}));
+ let offset=0;
+ entries.forEach(([name,value],i)=>{const length=value/total*circ;if(length>0){const seg=svg('circle',{cx:100,cy:100,r:radius,fill:'none',stroke:colors[i%colors.length],'stroke-width':24,'stroke-dasharray':length+' '+(circ-length),'stroke-dashoffset':-offset,transform:'rotate(-90 100 100)'});seg.append(svg('title',{},name+' '+money(value)));chart.append(seg);}offset+=length;});
+ chart.append(svg('text',{x:100,y:91,'text-anchor':'middle',fill:'#a4b4c9','font-size':12},totalLabel),svg('text',{x:100,y:113,'text-anchor':'middle',fill:'#eef3fb','font-size':15,'font-weight':700},total>=100000?'約'+Math.round(total/10000).toLocaleString('ja-JP')+'万円':money(total)));
+ wrap.append(chart);
+ const legend=document.createElement('div');legend.className='viz-legend';
+ entries.forEach(([name,value],i)=>{const row=document.createElement('div');row.className='viz-legend-row';const dot=svg('svg',{viewBox:'0 0 12 12',width:12,height:12,'aria-hidden':true});dot.append(svg('circle',{cx:6,cy:6,r:5,fill:colors[i%colors.length]}));const title=txt('span',name),amount=txt('strong',(value/total*100).toFixed(1)+'%');title.title=money(value);row.append(dot,title,amount);legend.append(row);});
+ wrap.append(legend);box.append(wrap);return true;
+}
+export function ringProgress(value,target){return finite(value)&&value>=0&&finite(target)&&target>0?(value/target*100).toFixed(1)+'%':'未算出';}
+export function monthlyTick(value,max){return max<10000?Math.round(value).toLocaleString('ja-JP')+'円':(value/10000).toLocaleString('ja-JP',{maximumFractionDigits:1})+'万';}
+export function ring(box,value,target,label,format){
+ const wrap=document.createElement('div');wrap.className='viz-ring';const chart=frame(label+'：'+ringProgress(value,target),100,100),r=38,c=2*Math.PI*r,known=finite(value)&&value>=0&&finite(target)&&target>0;
+ chart.append(svg('circle',{cx:50,cy:50,r,fill:'none',stroke:'#26374d','stroke-width':8}));
+ if(known){const n=Math.min(1,value/target)*c;chart.append(svg('circle',{cx:50,cy:50,r,fill:'none',stroke:'#51d1d0','stroke-width':8,'stroke-dasharray':n+' '+(c-n),transform:'rotate(-90 50 50)'}));}
+ chart.append(svg('text',{x:50,y:55,fill:'#eef3fb','font-size':13,'font-weight':700,'text-anchor':'middle'},ringProgress(value,target)));
+ wrap.append(chart,txt('strong',label),txt('small',format));box.append(wrap);
+}
+export function linePlot(box,points,{label,step=null,zero=false,marks=[]}={}){
+ const valid=points.filter(p=>finite(p.x)&&finite(p.y));if(!valid.length)return false;
+ const minX=Math.min(...valid.map(p=>p.x)),maxX=Math.max(...valid.map(p=>p.x)),lo=zero?Math.min(0,...valid.map(p=>p.y)):Math.min(...valid.map(p=>p.y)),hi=Math.max(...valid.map(p=>p.y));
+ const w=320,h=170,l=52,r=307,t=12,b=138,span=hi-lo||1;
+ const px=x=>l+(x-minX)/(maxX-minX||1)*(r-l),py=y=>b-(y-lo)/span*(b-t);
+ const chart=frame(label,w,h),short=v=>Math.abs(v)>=10000?(v/10000).toLocaleString('ja-JP',{maximumFractionDigits:1})+'万':Math.round(v).toLocaleString('ja-JP');
+ for(let i=0;i<4;i++){const y=b-i*(b-t)/3;chart.append(svg('line',{x1:l,x2:r,y1:y,y2:y,stroke:'#26374d'}),svg('text',{x:l-5,y:y+3,'text-anchor':'end',fill:'#a4b4c9','font-size':9},short(lo+span*i/3)));}
+ for(const seg of seriesSegments(points,step)){if(seg.length>1)chart.append(svg('path',{d:seg.map((p,i)=>(i?'L':'M')+px(p.x)+' '+py(p.y)).join(' '),fill:'none',stroke:'#51d1d0','stroke-width':2.5,'stroke-linecap':'round','stroke-linejoin':'round'}));for(const p of seg){const dot=svg('circle',{cx:px(p.x),cy:py(p.y),r:seg.length===1?3:1.8,fill:'#51d1d0'});dot.append(svg('title',{},p.label+' '+money(p.y)));chart.append(dot);}}
+ const selected=marks.length?marks:valid.length===1?[valid[0]]:[valid[0],valid.at(-1)];
+ selected.forEach((p,i)=>{if(p.x<minX||p.x>maxX)return;chart.append(svg('text',{x:px(p.x),y:157,'text-anchor':i===0?'start':i===selected.length-1?'end':'middle',fill:'#a4b4c9','font-size':10},p.label));});
+ box.append(chart);return true;
+}
+export function monthlyBars(box,rows,label){
+ if(!Array.isArray(rows)||!rows.length||rows.some(r=>!finite(r.covered_jpy)||r.covered_jpy<0||!/^\d{4}-\d{2}$/.test(r.month)))return false;
+ const chart=frame(label,320,175),max=Math.max(1,...rows.map(r=>r.covered_jpy)),step=260/rows.length;
+ for(let i=0;i<4;i++){const y=133-i*37;chart.append(svg('line',{x1:46,x2:308,y1:y,y2:y,stroke:'#26374d'}),svg('text',{x:41,y:y+3,'text-anchor':'end',fill:'#a4b4c9','font-size':9},monthlyTick(max*i/3,max)));}
+ rows.forEach((r,i)=>{const x=46+i*step,h=r.covered_jpy/max*111;if(h>0){const bar=svg('rect',{x:x+2,y:133-h,width:Math.max(1,step-4),height:h,rx:2,fill:'#51d1d0'});bar.append(svg('title',{},r.month+' '+money(r.covered_jpy)));chart.append(bar);}if(i===0||i===rows.length-1||i%3===0)chart.append(svg('text',{x:x+step/2,y:150,'text-anchor':'middle',fill:'#a4b4c9','font-size':9},r.month.slice(2).replace('-','/')));});
+ box.append(chart);return true;
+}

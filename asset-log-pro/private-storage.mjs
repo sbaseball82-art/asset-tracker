@@ -1,3 +1,4 @@
+import {validateIncome} from './income.mjs';
 // Local-only encrypted backup, compatible with existing v1 records.
 export const MAX_BACKUP_BYTES=65536;
 const encode=v=>btoa(String.fromCharCode(...v));
@@ -16,11 +17,11 @@ async function derive(pass,salt){
  return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:600000},material,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
 }
 export function validatePlain(o,ids){
- if(!o||typeof o!=='object'||Array.isArray(o)||Object.keys(o).sort().join(',')!=='fields,verified'||typeof o.verified!=='boolean'||!o.fields||typeof o.fields!=='object'||Array.isArray(o.fields))throw Error('payload');
+ if(!o||typeof o!=='object'||Array.isArray(o)||!['fields,verified','fields,income,verified'].includes(Object.keys(o).sort().join(','))||typeof o.verified!=='boolean'||!o.fields||typeof o.fields!=='object'||Array.isArray(o.fields))throw Error('payload');
  if(Object.keys(o.fields).sort().join(',')!==[...ids].sort().join(','))throw Error('fields');
  const fields={};
  for(const id of ids){const v=o.fields[id];if(typeof v!=='string'||v.length>256)throw Error('field');fields[id]=v;}
- return {fields,verified:o.verified};
+ return {fields,verified:o.verified,...(Object.hasOwn(o,'income')?{income:validateIncome(o.income)}:{})};
 }
 export async function seal(plain,pass,ids){
  const checked=validatePlain(plain,ids),salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),key=await derive(pass,salt);
