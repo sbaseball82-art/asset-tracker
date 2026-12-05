@@ -1,3 +1,4 @@
+import {groupedValues,donut,ring,linePlot,monthlyBars} from './charts.mjs';
 import {emptyIncome,validateIncome,summarizeIncome,dividendScenario} from './income.mjs';
 import {MAX_BACKUP_BYTES,parseEnvelope,seal,unseal} from './private-storage.mjs';
 import {finite,validAmount,parseAmount,registeredTotal,investmentCapacity,project,hitYear} from './model.mjs';
@@ -23,6 +24,7 @@ function updatePlan(){
  const start=$('base').value==='private'?amount:current(),a=parseAmount($('annual').value),r=$('rate').value.trim()===''?null:Number($('rate').value);
  const out=$('annual').validity.valid&&$('rate').validity.valid?project(start,a,r):null,box=$('projection');box.replaceChildren();
  if(!out){box.append(el('p','有効な開始資産・投資額・利回りを入力してください。'));return;}
+ linePlot(box,out.slice(0,31).map((v,i)=>({x:i,y:v,label:i+'年'})),{label:'資産形成の30年間試算',step:1,zero:true,marks:[0,10,20,30].map(i=>({x:i,label:i+'年'}))});
  for(const target of [1e8,2e8,3e8]){const hit=hitYear(out,target);line(box,(target/1e8)+'億円',hit===null?'50年以内未到達':hit===0?'到達済み':hit+'年後');}
  for(const n of [5,10,20,30])line(box,n+'年後の試算',yen(out[n]));
 }
@@ -79,6 +81,7 @@ function renderDividends(ok){
  if(d?.period_start&&d?.as_of){const p=el('p',d.period_start+' ～ '+d.as_of);p.className='muted';box.append(p);}
  if(Array.isArray(d?.rows)&&d.rows.length){
   box.append(el('h3','銘柄別・年間参考額'));
+  donut(box,groupedValues(d.rows,'symbol','annual_jpy',d.status==='complete'?d.annual_jpy:d.covered_annual_jpy),'確認済み商品の配当構成','取得済み分');
   const max=Math.max(1,...d.rows.map(r=>r.annual_jpy));
   for(const r of d.rows){
    const name=data.holdings?.find(h=>h.symbol===r.symbol)?.name||r.symbol;
@@ -90,6 +93,8 @@ function renderDividends(ok){
  if(Array.isArray(d?.monthly)&&d.monthly.length){
   box.append(el('h3','権利落ち月別の参考額'));
   const hint=el('p','取得済み商品の過去の権利落ち日で集計。入金月・将来の予定ではありません。最初と最後の月は期間の一部だけを含む場合があります。');hint.className='muted';box.append(hint);
+  if(d.monthly.every(m=>finite(m.covered_jpy)&&m.covered_jpy>=0)&&Math.abs(d.monthly.reduce((sum,m)=>sum+m.covered_jpy,0)-d.covered_annual_jpy)<=1){monthlyBars(box,d.monthly,'権利落ち月別の配当参考額');
+   let sum=0;const points=d.monthly.map(m=>{sum+=m.covered_jpy;return {x:Number(m.month.slice(0,4))*12+Number(m.month.slice(5,7)),y:sum,label:m.month};});box.append(el('h4','期間累計（取得済み分）'));linePlot(box,points,{label:'権利落ち月別の累計参考額',step:1,zero:true});}
   const max=Math.max(1,...d.monthly.map(m=>m.covered_jpy));
   for(const m of d.monthly){line(box,m.month,yen(m.covered_jpy));const bar=el('progress');bar.max=max;bar.value=m.covered_jpy;bar.className='dividendBar';bar.setAttribute('aria-label',m.month+' 権利落ち月別参考額');box.append(bar);}
  }
@@ -101,10 +106,7 @@ const numberInput=id=>$(id).value.trim()===''||!$(id).validity.valid?null:Number
 $('incomeYear').value=localDay().slice(0,4);$('receiptDate').value=localDay();
 function goalRows(box,value,label){
  box.replaceChildren();box.append(el('p',label));
- for(const goal of [1000000,2000000,3000000]){
-  line(box,'年'+goal/10000+'万円（月'+yen(goal/12)+'）',finite(value)?pct(value/goal*100):'未算出');
-  if(finite(value)){const p=el('progress');p.max=goal;p.value=Math.min(value,goal);p.setAttribute('aria-label','年'+goal/10000+'万円への進捗');box.append(p);}
- }
+ const rings=el('div');rings.className='viz-rings';for(const goal of [1000000,2000000,3000000])ring(rings,value,goal,'年'+goal/10000+'万円','月 '+yen(goal/12));box.append(rings);
 }
 function renderIncome(){
  const d=current()!==null?data?.dividends:null;
@@ -114,11 +116,14 @@ function renderIncome(){
  line(box,year+'年の記録済み税引後配当',yen(s.net));line(box,'記録済み税引前配当',yen(s.gross));
  line(box,'元本払戻・区分不明（目標から除外）',yen(s.other));
  for(const [account,net] of s.accounts)line(box,account,yen(net));
+ if(s.net>0)donut(box,s.accounts,'記録済み税引後配当の口座別構成','記録済み分');
  const exp=numberInput('expenses');line(box,'生活費カバー率（年間支出入力値）',exp!==null&&exp>0&&s.net!==null?pct(s.net/(exp*10000)*100):'未算出');
+ if(exp!==null&&exp>0&&s.net!==null){const r=el('div');r.className='viz-rings single';ring(r,s.net,exp*10000,'生活費カバー率','記録済み分');box.append(r);}
  box.append(el('small','年間支出・現金確保額を分母に使用。記録済み分のみ。年途中・未入力分があり得ます。'));
  const actual=el('div');goalRows(actual,s.net,'税引後・記録済み実績の目標進捗');box.append(actual);
  const growth=$('incomeGrowth');growth.replaceChildren();
  if(!s.years.length)growth.append(el('p','入金実績を追加すると年別グラフが表示されます。'));
+ linePlot(growth,s.years.map(([y,v])=>({x:Number(y),y:v,label:y+'年'})),{label:'年別の税引後配当記録（未登録年は接続しない）',step:1,zero:true});
  const max=Math.max(1,...s.years.map(x=>x[1]));for(const [y,v] of s.years){line(growth,y+'年（記録分）',yen(v));const p=el('progress');p.max=max;p.value=v;p.setAttribute('aria-label',y+'年の受取額');growth.append(p);}
  const receipts=$('incomeReceipts');receipts.replaceChildren();
  for(const [i,r] of income.receipts.entries()){const row=el('div');line(row,r.date+' '+r.symbol+' '+r.account,yen(r.net));const b=el('button','この記録を削除');b.addEventListener('click',()=>{if(confirm('この記録を削除しますか？')){income.receipts.splice(i,1);renderIncome();}});row.append(b);receipts.append(row);}
@@ -130,7 +135,7 @@ function renderIncome(){
  for(const [i,r] of income.schedules.entries()){const row=el('div');line(row,r.symbol,'権利落ち・決算 '+(r.ex||'未入力')+' / 入金 '+(r.pay||'未入力'));const b=el('button','この予定を削除');b.addEventListener('click',()=>{if(confirm('この予定を削除しますか？')){income.schedules.splice(i,1);renderIncome();}});row.append(b);cal.append(row);}
  const out=$('incomeProjection');out.replaceChildren();
  const p=dividendScenario(...['simIncome','simYield','simGrowth','simReinvest'].map(numberInput));
- if(!p)out.append(el('p','開始年間配当と有効な仮定を入力してください。'));else for(const n of [5,10,20])line(out,n+'年後の年間配当試算',yen(p[n]));
+ if(!p)out.append(el('p','開始年間配当と有効な仮定を入力してください。'));else {linePlot(out,p.map((v,i)=>({x:i,y:v,label:i+'年'})),{label:'配当再投資シミュレーション',step:1,zero:true,marks:[0,5,10,20].map(i=>({x:i,label:i+'年'}))});for(const n of [5,10,20])line(out,n+'年後の年間配当試算',yen(p[n]));}
 }
 $('addReceipt').addEventListener('click',()=>{
  try{
@@ -147,15 +152,25 @@ $('addSchedule').addEventListener('click',()=>{
  }catch(e){set('scheduleStatus','日付・銘柄・重複・記録上限を確認してください。');}
 });
 for(const id of ['incomeYear','expenses','simIncome','simYield','simGrowth','simReinvest'])$(id).addEventListener('input',renderIncome);
+function renderAllocation(ok,total,rows){
+ const holdings=$('allocationChart'),cats=$('categoryChart');holdings.replaceChildren();cats.replaceChildren();
+ const labels={stocks:'個別株',etf:'ETF',fund:'投資信託'};
+ const valid=ok&&rows.length&&rows.every(r=>!r.stale&&!r.missing&&Object.hasOwn(labels,r.category));
+ const entries=valid?groupedValues(rows,'symbol','curr_jpy',total):null;
+ if(!donut(holdings,entries,'公開資産の銘柄別構成','公開資産'))holdings.append(el('p','検証済みの構成データが不足しています。'));
+ const categories=valid?groupedValues(rows.map(r=>({label:labels[r.category],value:r.curr_jpy})),'label','value',total):null;
+ if(!donut(cats,categories,'商品タイプ別配分','公開資産'))cats.append(el('p','検証済みの構成データが不足しています。'));
+}
 function render(){
  const total=current(),ok=total!==null;
  set('total',ok?yen(total):'算出保留');set('status',ok?'公開データを反映':'データ要確認');
  set('asof','取得日時 '+(Number.isFinite(Date.parse(data?.updated_at))?new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(data.updated_at))+' JST':'不明'));set('quality',data?.status==='degraded'?'旧価格等を含むため算出保留':data?.complete===false?'価格不足':data&&!snapshotFresh()?'更新日時が古いか不正なため算出保留':data?'価格基準日・更新日時をご確認ください。':'公開データ未取得');
  const day=data?.comparisons?.day;set('day',ok&&day?'前日比 '+sign(day.change_jpy)+'（'+pct(day.change_pct)+'）':'前日比 未確認');$('day').className=ok&&finite(day?.change_jpy)?day.change_jpy>=0?'positive':'negative':'muted';
- const goals=$('goals');goals.replaceChildren();for(const target of [1e8,2e8,3e8]){line(goals,target/1e8+'億円',ok?pct(total/target*100):'未確認');if(ok){const p=el('progress');p.max=target;p.value=Math.min(total,target);p.setAttribute('aria-label',target/1e8+'億円への進捗');goals.append(p);}}
+ const goals=$('goals');goals.replaceChildren();const rings=el('div');rings.className='viz-rings';for(const target of [1e8,2e8,3e8])ring(rings,ok?total:null,target,target/1e8+'億円',ok?'残り '+yen(Math.max(0,target-total)):'未確認');goals.append(rings);
  const comps=$('comparisons');comps.replaceChildren();for(const [k,l] of [['day','前日'],['week','先週'],['month','先月'],['ytd','年初来']]){const c=ok?data.comparisons?.[k]:null;line(comps,l,c?sign(c.change_jpy)+' / '+pct(c.change_pct):'未確認');if(c){line(comps,'　総額差 / 概算拠出',sign(c.gross_change_jpy)+' / '+sign(c.cash_flow_jpy));}}
  renderAttribution(ok);renderDividends(ok);renderIncome();
  const holdings=$('holdings');holdings.replaceChildren();const rows=Array.isArray(data?.holdings)?data.holdings:[];for(const r of [...rows].sort((a,b)=>(b.curr_jpy??-1)-(a.curr_jpy??-1))){line(holdings,r.name+' / '+r.symbol,(r.stale?'旧価格 ':'')+yen(r.curr_jpy)+' · '+pct(r.change_pct)+' · '+(r.curr_date||'日付不明'));}
+ renderAllocation(ok,total,rows);
  if(!rows.length)holdings.append(el('p','保有銘柄データ未取得'));
  const fx=data?.direct_usd_per_yen_jpy;set('fx',ok&&finite(fx)?'ドル円1円変動あたり '+yen(fx):'未確認');
  const brief=$('brief');brief.replaceChildren();
