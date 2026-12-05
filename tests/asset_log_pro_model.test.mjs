@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {parseAmount,registeredTotal,investmentCapacity,project,hitYear,instrumentLabel} from '../app/model.mjs';
+import {parseAmount,registeredTotal,investmentCapacity,project,hitYear,instrumentLabel,allocationGroups} from '../app/model.mjs';
 test('missing and zero differ',()=>{assert.equal(parseAmount(''),null);assert.equal(parseAmount('0'),0);assert.equal(parseAmount('-1'),null);assert.equal(parseAmount('Infinity'),null);});
 test('additional assets require explicit no-duplicate confirmation',()=>{assert.equal(registeredTotal(30000000,[100,null],false),null);assert.equal(registeredTotal(30000000,[100,null],true),31000000);assert.equal(registeredTotal(30000000,[null],true),null);assert.equal(registeredTotal(null,[100],true),null);});
 test('income capacity can be negative',()=>{assert.equal(investmentCapacity(100,120),-20);assert.equal(investmentCapacity(100,null),null);});
@@ -8,3 +8,16 @@ test('year-end contribution and goals',()=>{const s=project(30000000,500,0,20);a
 test('invalid assumptions',()=>{assert.equal(project(null,100,5),null);assert.equal(project(100,0,null),null);assert.equal(project(100,-1,5),null);assert.equal(project(100,0,31),null);});
 
 test('fund display aliases preserve distinct Nasdaq funds and use correct AI label',()=>{assert.equal(instrumentLabel('04311181'),'FANG+');assert.equal(instrumentLabel('89311199'),'S&P500');assert.equal(instrumentLabel('8931224C'),'SCHD');assert.equal(instrumentLabel('79314186'),'イノベーションAI');assert.notEqual(instrumentLabel('29313233'),instrumentLabel('89311265'));assert.equal(instrumentLabel('VTI'),'VTI');assert.equal(instrumentLabel('12345678',[{symbol:'12345678',category:'fund',name:'新規投信'}]),'新規投信');assert.equal(instrumentLabel('UNKNOWN'),'UNKNOWN');});
+
+test('allocation groups only the three explicit Nasdaq products and shows all others',()=>{
+ const rows=[['QQQ',1685080],['29313233',244714],['89311265',738371],['VTI',11294499],['VYM',8130147],['04311181',3468171],['89311199',3419528],['8931224C',2672327],['HDV',2452022],['FTNT',2352306],['79314186',209511],['DRAM',6796]].map(([symbol,curr_jpy])=>({symbol,curr_jpy,stale:false,missing:false}));
+ const total=rows.reduce((s,r)=>s+r.curr_jpy,0),g=allocationGroups(rows,total);
+ assert.equal(total,36673472);assert.equal(g.length,10);assert.equal(g.reduce((s,r)=>s+r.value,0),total);assert.equal(g.flatMap(r=>r.members).length,12);
+ const n=g.find(r=>r.label==='NASDAQ100');assert.equal(n.value,2668165);assert.equal(n.members.length,3);
+ assert.ok(g.some(r=>r.label==='DRAM'&&r.value===6796));assert.ok(!g.some(r=>r.label.includes('その他')));
+ assert.equal(allocationGroups([...rows,rows[0]],total+rows[0].curr_jpy),null);
+ assert.equal(allocationGroups(rows,total+100),null);
+ assert.equal(allocationGroups([{...rows[0],curr_jpy:null},...rows.slice(1)],total),null);
+ assert.equal(allocationGroups([{...rows[0],stale:true},...rows.slice(1)],total),null);
+ assert.equal(allocationGroups([{...rows[0],missing:true},...rows.slice(1)],total),null);
+});
