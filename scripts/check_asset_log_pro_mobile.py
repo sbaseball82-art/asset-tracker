@@ -74,6 +74,7 @@ def run(browser_type, name, device, url, out, source, full=False):
     assert page.locator("#chart line").count() == 5
     expect(page.locator("#allocationChart .viz-donut")).to_be_visible()
     assert page.locator("#goals .viz-ring").count()==3
+    expect(page.locator("#goals .viz-ring svg").first).to_have_attribute("aria-label","1億円：30.0%")
     assert page.locator("#homeIncomeGoals .viz-ring").count()==3
     expect(page.locator("#dividendHome")).to_contain_text("3,000円")
     expect(page.locator("#dividendHome")).to_contain_text("一部のみ取得")
@@ -241,6 +242,7 @@ def run(browser_type, name, device, url, out, source, full=False):
             expect(page.locator("#quality")).to_contain_text(quality)
             expect(page.locator("#total")).to_have_text("算出保留")
             assert page.locator("#allocationChart .viz-donut").count()==0
+            expect(page.locator("#goals .viz-ring svg").first).to_have_attribute("aria-label","1億円：未算出")
             check_page(page, "analysis")
             expect(page.locator("#quoteAttribution")).to_contain_text("不足")
             expect(page.locator("#dividendSummary")).to_contain_text("未算出")
