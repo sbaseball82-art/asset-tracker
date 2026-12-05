@@ -1,0 +1,189 @@
+"""Mobile browser checks using synthetic balances, not actual user financial data.
+
+Run: python scripts/check_asset_log_pro_mobile.py --app /path/to/built/app --out /path/to/evidence
+Linux Playwright WebKit approximates Safari; it is not an iOS device or OS.
+"""
+from __future__ import annotations
+import argparse
+import functools
+import http.server
+import json
+import shutil
+import tempfile
+import threading
+from pathlib import Path
+from playwright.sync_api import sync_playwright, expect
+
+FIXTURE = {
+    "schema_version": 1, "date": "2026-12-05", "updated_at": "2026-12-05T07:00:00+09:00",
+    "total_jpy": 30_000_000, "complete": True, "status": "ok",
+    "comparisons": {"day": {"base_date": "2026-12-04", "base_jpy": 29_900_000,
+                            "change_jpy": 100_000, "change_pct": 0.33,
+                            "gross_change_jpy": 100_000, "cash_flow_jpy": 0},
+                    "week": None, "month": None, "ytd": None},
+    "holdings": [{"category": "etf", "symbol": "TEST", "name": "検証専用の長い日本語ファンド名・米国株式投資信託",
+                  "curr_jpy": 30_000_000, "change_pct": 0.33, "curr_date": "2026-12-04", "stale": False, "missing": False}],
+    "history": [{"date": "2026-12-03", "total_jpy": 29_000_000, "complete": True, "stale": False},
+                {"date": "2026-12-04", "total_jpy": 29_900_000, "complete": True, "stale": False},
+                {"date": "2026-12-05", "total_jpy": 30_000_000, "complete": True, "stale": False}],
+    "direct_usd_per_yen_jpy": 150_000,
+}
+KEY = "asset-log-pro:private:encrypted:v1"
+PASS = "synthetic-test-passphrase-2026"
+
+class QuietHandler(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+def check_page(page, tab):
+    page.locator(f'nav button[data-tab="{tab}"]').tap()
+    expect(page.locator("#"+tab)).to_be_visible()
+    expect(page.locator(f'nav button[data-tab="{tab}"]')).to_have_attribute("aria-current", "page")
+    assert page.locator("main>section:visible").count() == 1
+    width = page.evaluate("({scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth})")
+    assert width["scroll"] <= width["client"] + 1, (tab, width)
+    for button in page.locator("nav button").all():
+        box = button.bounding_box()
+        assert box and box["height"] >= 44 and box["width"] >= 44, (tab, box)
+
+def run(browser_type, name, device, url, out, full=False):
+    browser = browser_type.launch()
+    context = browser.new_context(**device)
+    page = context.new_page()
+    errors, outbound = [], []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("request", lambda r: outbound.append((r.method, r.url, r.post_data or "")))
+    page.on("dialog", lambda d: d.accept())
+    page.set_default_timeout(15000)
+    page.goto(url)
+    expect(page.locator("#total")).to_have_text("30,000,000円")
+    expect(page.locator("#day")).to_contain_text("+100,000円")
+    assert page.locator("#chart line").count() == 5
+    for tab in ["home", "analysis", "plan", "studio", "settings"]:
+        check_page(page, tab)
+        page.screenshot(path=str(out / f"{name}-{tab}.png"), full_page=True)
+    if full:
+        check_page(page, "plan")
+        page.locator("#asset0").fill("1234.56")
+        expect(page.locator("#privateTotal")).to_have_text("算出保留")
+        page.locator("#verified").check()
+        expect(page.locator("#privateTotal")).to_have_text("42,345,600円")
+        page.locator("#asset0").fill("100")
+        expect(page.locator("#verified")).not_to_be_checked()
+        page.locator("#verified").check()
+        expect(page.locator("#privateTotal")).to_have_text("31,000,000円")
+        page.locator("#asset1").fill("-1")
+        page.locator("#verified").check()
+        expect(page.locator("#privateTotal")).to_have_text("算出保留")
+        expect(page.locator("#privateCoverage")).to_contain_text("入力エラー")
+        page.locator("#asset1").fill("")
+        page.locator("#verified").check()
+        page.locator("#gross").fill("2345.67")
+        page.locator("#net").fill("1400")
+        page.locator("#expenses").fill("800")
+        expect(page.locator("#capacity")).to_contain_text("600万円")
+        page.locator("#applyCapacity").tap()
+        expect(page.locator("#annual")).to_have_value("600")
+        page.locator("#rate").fill("0")
+        expect(page.locator("#projection")).to_contain_text("12年後")
+        expect(page.locator("#projection")).to_contain_text("29年後")
+        expect(page.locator("#projection")).to_contain_text("45年後")
+        page.locator("#rate").fill("31")
+        expect(page.locator("#projection")).to_contain_text("有効な開始資産")
+        page.locator("#rate").fill("0")
+        page.locator("#net").fill("3000")
+        expect(page.locator("#applyCapacity")).to_be_disabled()
+        page.locator("#net").fill("1400")
+        # Deliberately fail Clipboard API; verify selectable fallback, not OS clipboard.
+        check_page(page, "studio")
+        page.evaluate("Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:()=>Promise.reject(new Error('test denied'))}})")
+        page.locator("#copyAI").tap()
+        expect(page.locator("#aiManual")).to_be_visible()
+        text = page.locator("#aiManual").input_value()
+        assert "30000000" in text and "2345.67" not in text and "passphrase" not in text
+        check_page(page, "settings")
+        page.locator("#passphrase").fill(PASS)
+        page.locator("#save").tap()
+        expect(page.locator("#storageStatus")).to_contain_text("暗号化して")
+        encrypted = page.evaluate("(key)=>localStorage.getItem(key)", KEY)
+        assert encrypted and all(secret not in encrypted for secret in ["2345.67",PASS])
+        assert set(json.loads(encrypted)) == {"v","salt","iv","data"}
+        page.locator("#lock").tap()
+        check_page(page, "plan")
+        expect(page.locator("#gross")).to_have_value("")
+        check_page(page, "settings")
+        page.locator("#passphrase").fill("incorrect-passphrase-123")
+        page.locator("#unlock").tap()
+        expect(page.locator("#storageStatus")).to_contain_text("失敗")
+        page.locator("#passphrase").fill(PASS)
+        page.locator("#unlock").tap()
+        expect(page.locator("#storageStatus")).to_have_text("復元しました。")
+        check_page(page, "plan")
+        expect(page.locator("#gross")).to_have_value("2345.67")
+        expect(page.locator("#annual")).to_have_value("600")
+        page.reload()
+        expect(page.locator("#total")).to_have_text("30,000,000円")
+        check_page(page, "plan")
+        expect(page.locator("#gross")).to_have_value("")
+        check_page(page, "settings")
+        page.locator("#passphrase").fill(PASS)
+        page.locator("#unlock").tap()
+        expect(page.locator("#storageStatus")).to_have_text("復元しました。")
+        page.locator("#clear").tap()
+        expect(page.locator("#storageStatus")).to_have_text("消去しました。")
+        assert page.evaluate("(key)=>localStorage.getItem(key)", KEY) is None
+        # Unknown/incomplete/stale data must not look like valid new prices.
+        for patch in [{"complete": False, "total_jpy": None}, {"status":"degraded"}]:
+            page.route("**/data/portfolio.json", lambda route, p=patch: route.fulfill(json={**FIXTURE,**p}))
+            page.locator("#refresh").tap()
+            expect(page.locator("#status")).to_have_text("データ要確認")
+            check_page(page, "home")
+            expect(page.locator("#total")).to_have_text("算出保留")
+            check_page(page, "studio")
+            expect(page.locator("#copyPost")).to_be_disabled()
+            page.unroute("**/data/portfolio.json")
+        page.route("**/data/portfolio.json", lambda route: route.abort())
+        page.locator("#refresh").tap()
+        expect(page.locator("#status")).to_have_text("取得失敗・要確認")
+        page.unroute("**/data/portfolio.json")
+        page.locator("#refresh").tap()
+        expect(page.locator("#status")).to_have_text("公開データを反映")
+        # No private values in requests, and no write requests.
+        assert all(m=="GET" and "2345.67" not in u+b and PASS not in u+b for m,u,b in outbound), outbound
+        assert not errors, errors
+    assert not errors, errors
+    context.close()
+    browser.close()
+    return {"device":name,"engine":browser_type.name,"status":"PASS","full_interaction":full}
+
+def main():
+    p=argparse.ArgumentParser()
+    p.add_argument("--app",type=Path,required=True)
+    p.add_argument("--out",type=Path,required=True)
+    args=p.parse_args()
+    args.out.mkdir(parents=True,exist_ok=True)
+    results=[]
+    with tempfile.TemporaryDirectory() as tmp:
+        site=Path(tmp)/"site"
+        shutil.copytree(args.app,site)
+        (site/"data"/"portfolio.json").write_text(json.dumps(FIXTURE,ensure_ascii=False),encoding="utf-8")
+        handler=functools.partial(QuietHandler,directory=site)
+        server=http.server.ThreadingHTTPServer(("127.0.0.1",0),handler)
+        threading.Thread(target=server.serve_forever,daemon=True).start()
+        url=f"http://127.0.0.1:{server.server_port}/"
+        try:
+            with sync_playwright() as pw:
+                for name,width,height in [("iphone-small-320",320,568),("iphone-se-375",375,667),("iphone-390",390,844),("iphone-max-430",430,932),("iphone-landscape",844,390)]:
+                    device=dict(pw.devices["iPhone 13"])
+                    device.pop("default_browser_type",None)
+                    device.update(viewport={"width":width,"height":height},screen={"width":width,"height":height})
+                    results.append(run(pw.webkit,name,device,url,args.out,full=name=="iphone-390"))
+                device=dict(pw.devices["iPhone 13"]);device.pop("default_browser_type",None)
+                results.append(run(pw.chromium,"chromium-mobile-crosscheck",device,url,args.out,full=True))
+        finally:
+            server.shutdown()
+            (args.out/"results.json").write_text(json.dumps(results,ensure_ascii=False,indent=2),encoding="utf-8")
+    print(json.dumps(results,ensure_ascii=False,indent=2))
+
+if __name__=="__main__":
+    main()
