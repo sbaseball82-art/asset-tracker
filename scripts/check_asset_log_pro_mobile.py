@@ -92,6 +92,20 @@ def run(browser_type, name, device, url, out, source, full=False):
         expect(page.locator("#dividendSummary")).to_contain_text("3,000円")
         expect(page.locator("#dividendSummary")).to_contain_text("全体の年間配当額ではありません")
         expect(page.locator("#dividendSummary .line").first).to_contain_text("未確認")
+        page.locator("#receiptDate").fill("2025-12-01")
+        page.locator("#receiptSymbol").fill("TEST")
+        page.locator("#receiptGross").fill("1000")
+        page.locator("#receiptNet").fill("900")
+        page.locator("#addReceipt").tap()
+        page.locator("#incomeYear").fill("2025")
+        expect(page.locator("#incomeActual")).to_contain_text("900円")
+        expect(page.locator("#incomeGrowth")).to_contain_text("2025年")
+        page.locator("#scheduleSymbol").fill("TEST")
+        page.locator("#schedulePay").fill("2027-01-15")
+        page.locator("#addSchedule").tap()
+        expect(page.locator("#privateCalendar")).to_contain_text("2027-01-15")
+        page.locator("#simIncome").fill("100000")
+        expect(page.locator("#incomeProjection")).to_contain_text("127,628円")
         check_page(page, "plan")
         page.locator("#asset0").fill("1234.56")
         expect(page.locator("#privateTotal")).to_have_text("算出保留")
@@ -135,7 +149,7 @@ def run(browser_type, name, device, url, out, source, full=False):
         page.locator("#save").tap()
         expect(page.locator("#storageStatus")).to_contain_text("暗号化して")
         encrypted = page.evaluate("(key)=>localStorage.getItem(key)", KEY)
-        assert encrypted and all(secret not in encrypted for secret in ["2345.67",PASS])
+        assert encrypted and all(secret not in encrypted for secret in ["2345.67",PASS,"2027-01-15"])
         assert set(json.loads(encrypted)) == {"v","salt","iv","data"}
         with page.expect_download(timeout=15000) as downloaded:
             page.locator("#exportBackup").tap()
@@ -157,6 +171,9 @@ def run(browser_type, name, device, url, out, source, full=False):
         check_page(page, "plan")
         expect(page.locator("#gross")).to_have_value("2345.67")
         expect(page.locator("#annual")).to_have_value("600")
+        check_page(page,"analysis")
+        expect(page.locator("#privateCalendar")).to_contain_text("2027-01-15")
+        expect(page.locator("#incomeGrowth")).to_contain_text("900円")
         page.reload()
         expect(page.locator("#total")).to_have_text("30,000,000円")
         check_page(page, "plan")
@@ -248,7 +265,7 @@ def run(browser_type, name, device, url, out, source, full=False):
             page.locator("#refresh").tap()
             expect(page.locator("#status")).to_have_text("公開データを反映")
         # No private values in requests, and no write requests.
-        assert all(m=="GET" and "2345.67" not in u+b and PASS not in u+b for m,u,b in outbound), outbound
+        assert all(m=="GET" and "2345.67" not in u+b and PASS not in u+b and "2027-01-15" not in u+b for m,u,b in outbound), outbound
         assert not errors, errors
     assert not errors, errors
     context.close()
