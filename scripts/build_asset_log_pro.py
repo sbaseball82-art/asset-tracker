@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 from src.portfolio_attribution import analyze_attribution
+from src.portfolio_dividends import analyze_dividends
 SHELL = ("index.html", "app.css", "app.js", "model.mjs", "manifest.webmanifest", "icon.svg", "sw.js")
 COMPARISON_FIELDS = ("base_date", "base_jpy", "change_jpy", "change_pct", "gross_change_jpy", "cash_flow_jpy")
 HOLDING_FIELDS = ("name", "curr_jpy", "change_pct", "curr_date", "stale", "missing")
@@ -33,7 +34,7 @@ def pick(row, names):
     return {key: scalar(row.get(key)) for key in names}
 
 
-def export_portfolio(source):
+def export_portfolio(source, dividend_feed=None):
     """Explicit allowlist. Never copy arbitrary nested data or notes."""
     comparisons = source.get("comparisons") or {}
     analysis = source.get("analysis") or {}
@@ -44,6 +45,7 @@ def export_portfolio(source):
     return {
         "schema_version": 1,
         "attribution": analyze_attribution(source),
+        "dividends": analyze_dividends(source, dividend_feed),
         **pick(source, ("date", "updated_at", "total_jpy", "complete", "status")),
         "comparisons": {key: pick(comparisons[key], COMPARISON_FIELDS)
                         if isinstance(comparisons.get(key), dict) else None
@@ -73,12 +75,15 @@ def write_icon(path: Path, size: int):
     path.write_bytes(b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",size,size,8,2,0,0,0))+chunk(b"IDAT",zlib.compress(raw))+chunk(b"IEND",b""))
 
 
-def build(source: Path, out: Path):
+def build(source: Path, out: Path, dividends: Path | None = None):
     out = out.resolve()
     # Never overwrite arbitrary or existing directories.
     if out.exists():
         raise FileExistsError(f"Use a new output directory: {out}")
-    payload = export_portfolio(json.loads(source.read_text(encoding="utf-8")))
+    feed = json.loads(dividends.read_text(encoding="utf-8")) if dividends is not None else None
+    if feed is not None and not isinstance(feed, dict):
+        raise ValueError("invalid dividend feed")
+    payload = export_portfolio(json.loads(source.read_text(encoding="utf-8")), feed)
     out.mkdir(parents=True)
     for name in SHELL:
         shutil.copyfile(ROOT / "app" / name, out / name)
@@ -95,5 +100,6 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--source", type=Path, default=ROOT / "portfolio.json")
     p.add_argument("--out", type=Path, required=True)
+    p.add_argument("--dividends", type=Path, help="explicit verified public distribution feed")
     args = p.parse_args()
-    print(build(args.source, args.out))
+    print(build(args.source, args.out, args.dividends))
