@@ -7,6 +7,7 @@ on:
       - 'src/portfolio_attribution.py'
       - 'src/portfolio_lookthrough.py'
       - 'scripts/build_asset_log_pro_lookthrough.py'
+      - 'scripts/probe_issuer_holdings.py'
       - 'src/portfolio_dividends.py'
       - 'src/official_dividends.py'
       - '.github/workflows/asset_log_pro_daily.yml'
@@ -86,4 +87,25 @@ jobs:
           name: asset-log-pro-live-preview
           path: ${{ runner.temp }}/asset-log-pro-live-preview/
           include-hidden-files: true
+          retention-days: 7
+
+  issuer-holdings-probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check issuer source shape and HDV disclosed holdings date
+        run: |
+          python scripts/build_asset_log_pro.py --out "$RUNNER_TEMP/probe-public"
+          PRICE_DATE=$(python -c 'import json,sys; d=json.load(open(sys.argv[1])); print(next(r["curr_date"] for r in d["holdings"] if r["symbol"]=="HDV"))' "$RUNNER_TEMP/probe-public/data/portfolio.json")
+          python scripts/probe_issuer_holdings.py --price-date "$PRICE_DATE" --out "$RUNNER_TEMP/issuer-holdings-status.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: issuer-holdings-status
+          path: ${{ runner.temp }}/issuer-holdings-status.json
           retention-days: 7
