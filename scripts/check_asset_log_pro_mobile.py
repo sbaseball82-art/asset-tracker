@@ -11,6 +11,7 @@ import json
 import shutil
 import tempfile
 import threading
+import traceback
 from datetime import datetime, timezone
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
@@ -36,6 +37,10 @@ class QuietHandler(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
+    def end_headers(self):
+        self.send_header('Cache-Control', 'no-store')
+        super().end_headers()
+
 def check_page(page, tab):
     page.locator(f'nav button[data-tab="{tab}"]').tap()
     expect(page.locator("#"+tab)).to_be_visible()
@@ -47,7 +52,7 @@ def check_page(page, tab):
         box = button.bounding_box()
         assert box and box["height"] >= 44 and box["width"] >= 44, (tab, box)
 
-def run(browser_type, name, device, url, out, full=False):
+def run(browser_type, name, device, url, out, source, full=False):
     browser = browser_type.launch()
     context = browser.new_context(**device)
     page = context.new_page()
@@ -133,22 +138,27 @@ def run(browser_type, name, device, url, out, full=False):
         page.locator("#clear").tap()
         expect(page.locator("#storageStatus")).to_have_text("消去しました。")
         assert page.evaluate("(key)=>localStorage.getItem(key)", KEY) is None
-        # Unknown/incomplete/stale data must not look like valid new prices.
-        for patch in [{"complete": False, "total_jpy": None}, {"status":"degraded"}, {"updated_at":"2000-01-01T00:00:00Z"}]:
-            page.route("**/data/portfolio.json", lambda route, p=patch: route.fulfill(json={**FIXTURE,**p}))
+        # Serve changed JSON through actual HTTP rather than route interception:
+        # service workers can bypass page.route in browser automation.
+        for patch, quality in [
+            ({"complete": False, "total_jpy": None}, "価格不足"),
+            ({"status": "degraded"}, "旧価格等"),
+            ({"updated_at": "2000-01-01T00:00:00Z"}, "更新日時が古い"),
+        ]:
+            source.write_text(json.dumps({**FIXTURE, **patch}, ensure_ascii=False), encoding="utf-8")
             page.locator("#refresh").tap()
-            expect(page.locator("#status")).to_have_text("データ要確認")
+            expect(page.locator("#status")).to_have_text("データ要確認", timeout=15000)
             check_page(page, "home")
+            expect(page.locator("#quality")).to_contain_text(quality)
             expect(page.locator("#total")).to_have_text("算出保留")
             check_page(page, "studio")
             expect(page.locator("#copyPost")).to_be_disabled()
-            page.unroute("**/data/portfolio.json")
-        page.route("**/data/portfolio.json", lambda route: route.abort())
+        source.unlink()
         page.locator("#refresh").tap()
-        expect(page.locator("#status")).to_have_text("取得失敗・要確認")
-        page.unroute("**/data/portfolio.json")
+        expect(page.locator("#status")).to_have_text("取得失敗・要確認", timeout=15000)
+        source.write_text(json.dumps(FIXTURE, ensure_ascii=False), encoding="utf-8")
         page.locator("#refresh").tap()
-        expect(page.locator("#status")).to_have_text("公開データを反映")
+        expect(page.locator("#status")).to_have_text("公開データを反映", timeout=15000)
         # Confirm manifest and icons; iOS Home Screen installation requires a real device.
         manifest=page.request.get(url+"manifest.webmanifest").json()
         assert manifest["display"]=="standalone"
@@ -187,24 +197,36 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         site=Path(tmp)/"site"
         shutil.copytree(args.app,site)
-        (site/"data"/"portfolio.json").write_text(json.dumps(FIXTURE,ensure_ascii=False),encoding="utf-8")
+        source=site/"data"/"portfolio.json"
+        source.write_text(json.dumps(FIXTURE,ensure_ascii=False),encoding="utf-8")
         handler=functools.partial(QuietHandler,directory=site)
         server=http.server.ThreadingHTTPServer(("127.0.0.1",0),handler)
         threading.Thread(target=server.serve_forever,daemon=True).start()
         url=f"http://127.0.0.1:{server.server_port}/"
         try:
             with sync_playwright() as pw:
+                def checked(engine, name, device, full):
+                    source.write_text(json.dumps(FIXTURE,ensure_ascii=False),encoding="utf-8")
+                    try:
+                        result=run(engine,name,device,url,args.out,source,full=full)
+                    except Exception as exc:
+                        traceback.print_exc()
+                        result={"device":name,"engine":engine.name,"status":"FAIL","error":str(exc)}
+                    results.append(result)
+                    print(json.dumps(result,ensure_ascii=False),flush=True)
                 for name,width,height in [("iphone-small-320",320,568),("iphone-se-375",375,667),("iphone-390",390,844),("iphone-max-430",430,932),("iphone-landscape",844,390)]:
                     device=dict(pw.devices["iPhone 13"])
                     device.pop("default_browser_type",None)
                     device.update(viewport={"width":width,"height":height},screen={"width":width,"height":height})
-                    results.append(run(pw.webkit,name,device,url,args.out,full=name=="iphone-390"))
+                    checked(pw.webkit,name,device,full=name=="iphone-390")
                 device=dict(pw.devices["iPhone 13"]);device.pop("default_browser_type",None)
-                results.append(run(pw.chromium,"chromium-mobile-crosscheck",device,url,args.out,full=True))
+                checked(pw.chromium,"chromium-mobile-crosscheck",device,full=True)
         finally:
             server.shutdown()
             (args.out/"results.json").write_text(json.dumps(results,ensure_ascii=False,indent=2),encoding="utf-8")
     print(json.dumps(results,ensure_ascii=False,indent=2))
+    if any(r["status"]!="PASS" for r in results):
+        raise SystemExit(1)
 
 if __name__=="__main__":
     main()
