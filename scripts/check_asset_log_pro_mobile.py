@@ -205,7 +205,7 @@ def run(browser_type, name, device, url, out, source, full=False):
         image_file=image_download.value
         assert image_file.suggested_filename=="asset-log-pro-2026-12-05.png"
         png=image_file.path().read_bytes()
-        assert png[:8]==b"\\x89PNG\\r\\n\\x1a\\n"
+        assert png[:8]==bytes.fromhex("89504e470d0a1a0a")
         assert int.from_bytes(png[16:20],"big")==1200 and int.from_bytes(png[20:24],"big")==675
         check_page(page, "plan")
         original_gross=page.locator("#gross").input_value()
