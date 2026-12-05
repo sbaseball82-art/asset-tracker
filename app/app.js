@@ -56,6 +56,21 @@ function renderAttribution(ok){
  }
  if(a.excluded?.length){const d=el('details');d.append(el('summary','未算出銘柄と理由'));for(const r of a.excluded)line(d,r.symbol,r.reason);quotes.append(d);}
 }
+function renderDividends(ok){
+ const box=$('dividendSummary');box.replaceChildren();
+ const d=ok?data?.dividends:null;
+ if(!d||!Array.isArray(d.rows)||!d.rows.length){
+  box.append(el('p','検証済み配当・分配金データが不足しています。年間額は未算出です。'));return;
+ }
+ box.append(el('p',d.period_start+' ～ '+d.as_of));
+ const cov=el('p','検算対象 '+d.covered_count+'/'+d.holding_count+'商品（評価額ベース '+pct(d.coverage_pct)+'）');
+ cov.className=d.status==='complete'?'muted':'warning';box.append(cov);
+ line(box,'全商品の年間参考額',yen(d.annual_jpy));
+ if(d.status==='complete'&&finite(d.annual_jpy))line(box,'月平均換算（参考）',yen(d.annual_jpy/12));
+ else {line(box,'取得済み商品の参考額',yen(d.covered_annual_jpy));box.append(el('p','一部のみ取得。全体の年間配当額ではありません。'));}
+ for(const r of d.rows)line(box,r.symbol+'（'+pct(r.yield_pct)+'）',yen(r.annual_jpy));
+ if(d.excluded?.length){const detail=el('details');detail.append(el('summary','未算出銘柄と理由'));for(const r of d.excluded)line(detail,r.symbol,r.reason);box.append(detail);}
+}
 function render(){
  const total=current(),ok=total!==null;
  set('total',ok?yen(total):'算出保留');set('status',ok?'公開データを反映':'データ要確認');
@@ -63,7 +78,7 @@ function render(){
  const day=data?.comparisons?.day;set('day',ok&&day?'前日比 '+sign(day.change_jpy)+'（'+pct(day.change_pct)+'）':'前日比 未確認');$('day').className=ok&&finite(day?.change_jpy)?day.change_jpy>=0?'positive':'negative':'muted';
  const goals=$('goals');goals.replaceChildren();for(const target of [1e8,2e8,3e8]){line(goals,target/1e8+'億円',ok?pct(total/target*100):'未確認');if(ok){const p=el('progress');p.max=target;p.value=Math.min(total,target);p.setAttribute('aria-label',target/1e8+'億円への進捗');goals.append(p);}}
  const comps=$('comparisons');comps.replaceChildren();for(const [k,l] of [['day','前日'],['week','先週'],['month','先月'],['ytd','年初来']]){const c=ok?data.comparisons?.[k]:null;line(comps,l,c?sign(c.change_jpy)+' / '+pct(c.change_pct):'未確認');if(c){line(comps,'　総額差 / 概算拠出',sign(c.gross_change_jpy)+' / '+sign(c.cash_flow_jpy));}}
- renderAttribution(ok);
+ renderAttribution(ok);renderDividends(ok);
  const holdings=$('holdings');holdings.replaceChildren();const rows=Array.isArray(data?.holdings)?data.holdings:[];for(const r of [...rows].sort((a,b)=>(b.curr_jpy??-1)-(a.curr_jpy??-1))){line(holdings,r.name+' / '+r.symbol,(r.stale?'旧価格 ':'')+yen(r.curr_jpy)+' · '+pct(r.change_pct)+' · '+(r.curr_date||'日付不明'));}
  if(!rows.length)holdings.append(el('p','保有銘柄データ未取得'));
  const fx=data?.direct_usd_per_yen_jpy;set('fx',ok&&finite(fx)?'ドル円1円変動あたり '+yen(fx):'未確認');

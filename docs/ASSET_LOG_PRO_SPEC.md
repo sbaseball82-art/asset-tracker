@@ -45,7 +45,9 @@ Pagesの既存設定・既存ワークフローを確認後、明示承認で切
 - Σ個別銘柄実質保有額＋未カバー＋未解決＝同じ基準日の対象評価額。キャッシュ・proxy・基準日、総資産分母と除外調整後カバレッジを区別。既存90%/95%ルールを維持する。
 - 上位30、保有経路、セクター、テーマ別比率、前月差。構成不明時は空欄。非公開の口座情報は混ぜない。
 
-### 4. 配当
+### 4. 配当（独立ブランチで初期実装）
+- src/portfolio_dividends.py は検証済み公開データを集計し、全体額と取得済み分を分離。scripts/fetch_public_dividends.py は既存yfinance依存で米国上場商品を取得する任意CLI。実API取得と日本投信の供給元は未検証。公開ビルドは --dividends で明示したfeedのみ受け入れ、未指定・不足時は未算出。実受取台帳・予定日・自動更新は未実装。
+- 手動検証例（新規の出力先を指定）：`python scripts/fetch_public_dividends.py --out /tmp/public-dividends.json` → `python scripts/build_asset_log_pro.py --dividends /tmp/public-dividends.json --out /tmp/dividend-preview`。検証用fixtureを本番feedにしない。
 - 過去12カ月の公表1株/1口あたり配当・分配金×現在数量は参考年率。実際の受取額ではない。
 - 権利日・支払日・通貨・出所を保存。未発表予定日は空欄。投信内再投資は現金配当と区別。
 - 本人用受取実績は端末保存。口座別の実税額は入力または明細CSV、税引後額を一律に仮定しない。

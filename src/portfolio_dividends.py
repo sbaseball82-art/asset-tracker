@@ -1,0 +1,110 @@
+"""Trailing-year cash distribution estimate, not received income or a forecast.
+
+Public market data only. Missing or stale coverage is not a zero payout.
+"""
+from __future__ import annotations
+from datetime import date, timedelta
+import math
+
+
+def number(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
+def iso(value):
+    try:
+        return date.fromisoformat(value) if isinstance(value, str) else None
+    except ValueError:
+        return None
+
+
+def year_start(end):
+    try:
+        return end.replace(year=end.year-1) + timedelta(days=1)
+    except ValueError:  # Feb 29
+        return end.replace(year=end.year-1, day=28) + timedelta(days=1)
+
+
+def analyze_dividends(portfolio, feed=None):
+    result = {"status":"unavailable", "as_of": None, "period_start":None,
+              "covered_count":0, "holding_count":0, "coverage_pct":None,
+              "covered_annual_jpy":None, "annual_jpy":None, "rows":[], "excluded":[]}
+    holdings = [(kind, symbol, row) for kind in ("stocks","etf","fund")
+                for symbol, row in (portfolio.get(kind) or {}).items()]
+    result["holding_count"] = len(holdings)
+    as_of = iso(portfolio.get("date"))
+    total = portfolio.get("total_jpy")
+    if (portfolio.get("complete") is not True or portfolio.get("status") != "ok" or not as_of
+            or not number(total) or total <= 0 or not holdings
+            or not all(number(r.get("curr_jpy")) and r["curr_jpy"]>=0 for _,_,r in holdings)
+            or abs(sum(r["curr_jpy"] for _,_,r in holdings)-total)>1):
+        return result
+    end = iso((feed or {}).get("as_of"))
+    if ((feed or {}).get("schema_version") != 1 or (feed or {}).get("is_sample") is not False
+            or end is None or not 0 <= (as_of-end).days <= 4):
+        return result
+    start = year_start(end)
+    result.update(as_of=end.isoformat(), period_start=start.isoformat())
+    items=(feed or {}).get("instruments") or {}
+    if not isinstance(items,dict):
+        return result
+    fx = portfolio.get("fx") or {}
+    fx_date = iso(fx.get("curr_date"))
+    fx_ok=(fx.get("stale") is False and number(fx.get("rate")) and fx["rate"]>0
+           and fx_date is not None and 0 <= (as_of-fx_date).days <= 4)
+    covered_value=0
+    for kind,symbol,h in holdings:
+        item=items.get(symbol)
+        reason=None
+        expected_currency="JPY" if kind=="fund" else "USD"
+        quantity=h.get("units" if kind=="fund" else "shares")
+        divisor=10000 if kind=="fund" else 1
+        if not isinstance(item,dict):
+            reason="配当・分配金データ未取得"
+        elif h.get("stale") or h.get("missing") or h.get("corporate_action_review"):
+            reason="価格・企業行動要確認"
+        elif (item.get("verified") is not True or item.get("split_review") is not False
+              or item.get("currency") != expected_currency or item.get("unit_size") != divisor
+              or not isinstance(item.get("source"),str) or not item["source"].strip()
+              or iso(item.get("period_start")) != start or iso(item.get("period_end")) != end):
+            reason="配当履歴の期間・単位・出所・企業行動要確認"
+        elif (kind!="fund" and h.get("currency","USD")!="USD") or not number(quantity) or quantity<0:
+            reason="数量または通貨要確認"
+        elif expected_currency=="USD" and not fx_ok:
+            reason="為替未確認"
+        else:
+            events=item.get("events")
+            if not isinstance(events,list) or (not events and item.get("zero_confirmed") is not True):
+                reason="配当ゼロまたは取得漏れ未確認"
+            else:
+                seen=set()
+                amounts=[]
+                for event in events:
+                    event=event if isinstance(event,dict) else {}
+                    dt=iso(event.get("ex_date"))
+                    amount=event.get("amount")
+                    if dt is None or not start<=dt<=end or dt in seen or not number(amount) or amount<=0:
+                        reason="配当日・金額・重複要確認"
+                        break
+                    seen.add(dt)
+                    amounts.append(amount)
+                if reason is None:
+                    annual=sum(amounts)*quantity/divisor*(fx["rate"] if expected_currency=="USD" else 1)
+                    if not number(annual):
+                        reason="計算値不正"
+                    else:
+                        result["rows"].append({"symbol":symbol,"category":kind,"currency":expected_currency,
+                            "annual_jpy":round(annual),"event_count":len(amounts),
+                            "yield_pct":round(annual/h["curr_jpy"]*100,2) if h["curr_jpy"]>0 else None})
+                        covered_value+=h["curr_jpy"]
+        if reason:
+            result["excluded"].append({"symbol":symbol,"reason":reason})
+    result["covered_count"]=len(result["rows"])
+    result["coverage_pct"]=round(covered_value/total*100,2)
+    if result["rows"]:
+        result["rows"].sort(key=lambda r:(-r["annual_jpy"],r["symbol"]))
+        result["covered_annual_jpy"]=sum(r["annual_jpy"] for r in result["rows"])
+        result["status"]="complete" if len(result["rows"])==len(holdings) else "partial"
+        if result["status"]=="complete":
+            result["annual_jpy"]=result["covered_annual_jpy"]
+    return result
