@@ -4,6 +4,7 @@ on:
     paths:
       - 'app/**'
       - 'scripts/build_asset_log_pro.py'
+      - 'scripts/validate_asset_log_pro_daily.py'
       - 'src/portfolio_attribution.py'
       - 'src/portfolio_dividends.py'
       - 'src/official_dividends.py'
@@ -71,6 +72,7 @@ jobs:
       - name: Build public preview with verified coverage
         run: |
           python scripts/build_asset_log_pro.py --dividends "${{ runner.temp }}/public-dividends.json" --out "${{ runner.temp }}/asset-log-pro-live-preview"
+          python scripts/validate_asset_log_pro_daily.py "${{ runner.temp }}/asset-log-pro-live-preview/data/portfolio.json"
           python -c "import json; from pathlib import Path; d=json.loads(Path('${{ runner.temp }}/asset-log-pro-live-preview/data/portfolio.json').read_text())['dividends']; print(json.dumps({k:d[k] for k in ['status','covered_count','holding_count','coverage_pct','covered_annual_jpy','annual_jpy']},ensure_ascii=False))"
       - uses: actions/upload-artifact@v4
         with:
