@@ -1,3 +1,4 @@
+import {MAX_BACKUP_BYTES,parseEnvelope,seal,unseal} from './private-storage.mjs';
 import {finite,validAmount,parseAmount,registeredTotal,investmentCapacity,project,hitYear} from './model.mjs';
 const $=id=>document.getElementById(id), yen=v=>finite(v)?Math.round(v).toLocaleString('ja-JP')+'円':'未確認', man=v=>finite(v)?v.toLocaleString('ja-JP',{maximumFractionDigits:2})+'万円':'未確認', sign=v=>finite(v)?(v>0?'+':'')+yen(v):'未確認', pct=v=>finite(v)?v.toFixed(2)+'%':'未確認';
 const set=(id,v)=>{$(id).textContent=v;}, el=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
@@ -95,14 +96,50 @@ for(const b of document.querySelectorAll('nav button'))b.addEventListener('click
 for(const id of [...ids,'verified'])$(id).addEventListener('input',()=>{if(id.startsWith('asset'))$('verified').checked=false;updatePlan();});
 $('applyCapacity').addEventListener('click',()=>{const cap=investmentCapacity(parseAmount($('net').value),parseAmount($('expenses').value));if(cap!==null&&cap>=0){$('annual').value=String(cap);updatePlan();}});
 const storageKey='asset-log-pro:private:encrypted:v1';
-const encode=v=>btoa(String.fromCharCode(...v)),decode=v=>Uint8Array.from(atob(v),x=>x.charCodeAt(0));
-async function derive(pass,salt){const material=await crypto.subtle.importKey('raw',new TextEncoder().encode(pass),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:600000},material,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);}
 function resetPrivate(){for(const id of ids)$(id).value=id==='annual'?'0':id==='rate'?'5':id==='base'?'public':'';$('verified').checked=false;$('passphrase').value='';updatePlan();}
-async function withPass(fn){const p=$('passphrase').value;$('passphrase').value='';if(p.length<12){set('storageStatus','12文字以上のパスフレーズを入力してください。');return;}if(!globalThis.crypto?.subtle){set('storageStatus','暗号化にはHTTPSまたはlocalhostが必要です。');return;}for(const id of ['save','unlock','lock','clear'])$(id).disabled=true;try{await fn(p);}catch(e){set('storageStatus','保存または復元に失敗しました。パスフレーズ・保存領域を確認してください。');}finally{for(const id of ['save','unlock','lock','clear'])$(id).disabled=false;}}
-$('save').addEventListener('click',()=>withPass(async p=>{if(localStorage.getItem(storageKey)&&!confirm('保存済みの暗号化データを上書きしますか？'))return;const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),key=await derive(p,salt);const content=new TextEncoder().encode(JSON.stringify({fields:Object.fromEntries(ids.map(id=>[id,$(id).value])),verified:$('verified').checked}));const encrypted=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,content));localStorage.setItem(storageKey,JSON.stringify({v:1,salt:encode(salt),iv:encode(iv),data:encode(encrypted)}));set('storageStatus','暗号化してこの端末に保存しました。');}));
-$('unlock').addEventListener('click',()=>withPass(async p=>{const saved=JSON.parse(localStorage.getItem(storageKey)||'null');if(!saved){set('storageStatus','保存データがありません。');return;}if(saved.v!==1)throw Error('version');const salt=decode(saved.salt),iv=decode(saved.iv);if(salt.length!==16||iv.length!==12)throw Error('format');const key=await derive(p,salt);const bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv},key,decode(saved.data));const plain=JSON.parse(new TextDecoder().decode(bytes));if(!plain.fields)throw Error('format');resetPrivate();for(const id of ids)if(typeof plain.fields[id]==='string')$(id).value=plain.fields[id];$('verified').checked=plain.verified===true;updatePlan();set('storageStatus','復元しました。');}));
+function restorePrivate(plain){resetPrivate();for(const id of ids)$(id).value=plain.fields[id];$('verified').checked=false;updatePlan();}
+const storageControls=['save','unlock','lock','clear','exportBackup','importBackup','backupFile','passphrase'];
+let storageBusy=false;
+async function withPass(fn,status='storageStatus'){
+ if(storageBusy)return;
+ const p=$('passphrase').value;$('passphrase').value='';
+ if(p.length<12){set(status,'12文字以上のパスフレーズを入力してください。');return;}
+ if(!globalThis.crypto?.subtle){set(status,'暗号化にはHTTPSまたはlocalhostが必要です。');return;}
+ storageBusy=true;for(const id of storageControls)$(id).disabled=true;
+ try{await fn(p);}catch(e){set(status,'保存または復元に失敗しました。ファイル・パスフレーズ・保存領域を確認してください。');}
+ finally{storageBusy=false;for(const id of storageControls)$(id).disabled=false;}
+}
+$('save').addEventListener('click',()=>withPass(async p=>{
+ if(localStorage.getItem(storageKey)&&!confirm('保存済みの暗号化データを上書きしますか？'))return;
+ const plain={fields:Object.fromEntries(ids.map(id=>[id,$(id).value])),verified:$('verified').checked};
+ localStorage.setItem(storageKey,await seal(plain,p,ids));set('storageStatus','暗号化してこの端末に保存しました。');
+}));
+$('unlock').addEventListener('click',()=>withPass(async p=>{
+ const raw=localStorage.getItem(storageKey);if(!raw){set('storageStatus','保存データがありません。');return;}
+ restorePrivate(await unseal(raw,p,ids));set('storageStatus','復元しました。');
+}));
 $('lock').addEventListener('click',()=>{resetPrivate();set('storageStatus','画面内の入力を消去しました。暗号化保存データは残っています。');});
 $('clear').addEventListener('click',()=>{if(!confirm('端末内の保存データと入力を消去しますか？'))return;try{localStorage.removeItem(storageKey);resetPrivate();set('storageStatus','消去しました。');}catch(e){set('storageStatus','保存データの消去に失敗しました。');}});
+$('exportBackup').addEventListener('click',()=>{
+ if(storageBusy)return;
+ try{
+  const raw=localStorage.getItem(storageKey);if(!raw){set('backupStatus','先に暗号化保存してください。');return;}
+  const encrypted=JSON.stringify(parseEnvelope(raw));
+  const url=URL.createObjectURL(new Blob([encrypted],{type:'application/json'}));
+  const a=el('a');a.href=url;a.download='asset-log-pro-encrypted-backup.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+  set('backupStatus','暗号化ファイルの書き出しを開始しました。保存先を確認してください。');
+ }catch(e){set('backupStatus','バックアップを書き出せませんでした。');}
+});
+$('importBackup').addEventListener('click',()=>{
+ const file=$('backupFile').files?.[0];if(!file){set('backupStatus','バックアップファイルを選んでください。');return;}
+ if(file.size>MAX_BACKUP_BYTES){set('backupStatus','ファイルサイズが上限を超えています。');return;}
+ withPass(async p=>{
+  const raw=await file.text(),envelope=parseEnvelope(raw),plain=await unseal(raw,p,ids);
+  if(!confirm('現在の保存データと画面内の入力をバックアップで置き換えますか？')){set('backupStatus','復元をキャンセルしました。');return;}
+  localStorage.setItem(storageKey,JSON.stringify(envelope));restorePrivate(plain);$('backupFile').value='';
+  set('backupStatus','バックアップから復元しました。追加資産の重複確認を再実施してください。');
+ },'backupStatus');
+});
 async function copy(text,isAI=false){if(!text)return;try{await navigator.clipboard.writeText(text);set('copyStatus','コピーしました。');}catch(e){if(isAI){$('aiFallback').hidden=false;$('aiFallback').open=true;$('aiManual').focus();$('aiManual').select();}set('copyStatus','コピーできませんでした。文章を選択してコピーしてください。');}}
 $('copyPost').addEventListener('click',()=>copy(postText));$('copyAI').addEventListener('click',()=>copy(aiText,true));$('refresh').addEventListener('click',refresh);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refresh();});
