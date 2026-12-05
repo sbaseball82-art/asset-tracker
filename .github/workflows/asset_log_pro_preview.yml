@@ -5,6 +5,8 @@ on:
       - 'app/**'
       - 'scripts/build_asset_log_pro.py'
       - 'src/portfolio_attribution.py'
+      - 'src/portfolio_lookthrough.py'
+      - 'scripts/build_asset_log_pro_lookthrough.py'
       - 'src/portfolio_dividends.py'
       - 'src/official_dividends.py'
       - '.github/workflows/asset_log_pro_daily.yml'
@@ -36,6 +38,13 @@ jobs:
           node --check app/sw.js
       - name: Build public-only preview
         run: python scripts/build_asset_log_pro.py --out "${{ runner.temp }}/asset-log-pro-preview"
+      - name: Generate real-snapshot coverage report without unverified weights
+        run: python scripts/build_asset_log_pro_lookthrough.py --portfolio "${{ runner.temp }}/asset-log-pro-preview/data/portfolio.json" --out "${{ runner.temp }}/asset-log-pro-lookthrough-status.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: asset-log-pro-lookthrough-status
+          path: ${{ runner.temp }}/asset-log-pro-lookthrough-status.json
+          retention-days: 7
       - name: Install mobile browser test engines
         run: |
           python -m pip install playwright==1.51.0
