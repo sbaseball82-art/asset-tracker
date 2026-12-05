@@ -1,10 +1,18 @@
 [
  {
   "slot": 1,
-  "template_id": "T1",
-  "topic_tag": "quiet",
-  "ticker": "^GSPC",
-  "score": null,
-  "headline": "静かな1日 S&P500 +0.06%"
+  "template_id": "T3",
+  "topic_tag": "semiconductor",
+  "ticker": "AVGO",
+  "score": 0.6059,
+  "headline": "ブロードコム大幅安 -8%"
+ },
+ {
+  "slot": 2,
+  "template_id": "T4",
+  "topic_tag": "ai",
+  "ticker": "MSFT",
+  "score": 0.4899,
+  "headline": "マイクロソフト下落 -4%"
  }
 ]

@@ -1,0 +1,150 @@
+{
+ "date": "2026-12-04",
+ "generated_at": "2026-12-05T02:42:47",
+ "max_cards": 2,
+ "adopted": [
+  {
+   "ticker": "AVGO",
+   "name": "ブロードコム",
+   "theme": "半導体",
+   "headline": "ブロードコム大幅安 -8%",
+   "conclusion": "ブロードコムのz=-2.2σは半導体見通しの修正を示唆",
+   "score": 0.6059,
+   "score_parts": {
+    "z": 0.1881,
+    "volume": 0.0727,
+    "media": 0.1,
+    "sns": 0.0,
+    "holdings": 0.065,
+    "calendar": 0.1,
+    "global": 0.08,
+    "learn": 0.0
+   },
+   "n_media": 3,
+   "sns_heat": 0.0,
+   "slot": 1,
+   "template_id": "T3",
+   "topic_tag": "semiconductor",
+   "numbers": [
+    {
+     "label": "ブロードコム 日次",
+     "value": "-7.8%",
+     "sub": "z=-2.2σ",
+     "source": "yfinance終値",
+     "asof": "2026-12-04"
+    },
+    {
+     "label": "出来高 20日比",
+     "value": "0.9倍",
+     "sub": "当日/平均",
+     "source": "yfinance出来高",
+     "asof": "2026-12-04"
+    },
+    {
+     "label": "6ヶ月騰落",
+     "value": "-17.5%",
+     "sub": "ブロードコム",
+     "source": "yfinance終値",
+     "asof": "2026-12-04"
+    },
+    {
+     "label": "S&P500 日次",
+     "value": "-1.5%",
+     "sub": "同日",
+     "source": "yfinance終値",
+     "asof": "2026-12-04"
+    },
+    {
+     "label": "SOX指数 日次",
+     "value": "-6.4%",
+     "sub": "同日",
+     "source": "yfinance終値",
+     "asof": "2026-12-04"
+    },
+    {
+     "label": "米10年利回り",
+     "value": "5.08%",
+     "sub": "2026-12-03",
+     "source": "米財務省",
+     "asof": "2026-12-03"
+    }
+   ],
+   "files": [
+    "/home/runner/work/asset-tracker/asset-tracker/morning-brief/out/2026-12-04_1.png",
+    "/home/runner/work/asset-tracker/asset-tracker/morning-brief/out/2026-12-04_1.txt"
+   ]
+  },
+  {
+   "ticker": "MSFT",
+   "name": "マイクロソフト",
+   "theme": "ハイテク",
+   "headline": "マイクロソフト下落 -4%",
+   "conclusion": "マイクロソフトのz=-2.0σはハイテク見通しの修正を示唆",
+   "score": 0.4899,
+   "score_parts": {
+    "z": 0.1777,
+    "volume": 0.0834,
+    "media": 0.0333,
+    "sns": 0.0004,
+    "holdings": 0.095,
+    "calendar": 0.1,
+    "global": 0.0,
+    "learn": 0.0
+   },
+   "n_media": 1,
+   "sns_heat": 0.004,
+   "slot": 2,
+   "template_id": "T4",
+   "topic_tag": "ai",
+   "numbers": [
+    {
+     "label": "マイクロソフト 日次",
+     "value": "-3.7%",
+     "sub": "z=-2.0σ",
+     "source": "yfinance終値",
+     "asof": "2026-12-04"
+    },
+    {
+     "label": "出来高 20日比",
+     "value": "1.0倍",
+     "sub": "当日/平均",
+     "source": "yfinance出来高",
+     "asof": "2026-12-04"
+    },
+    {
+     "label": "6ヶ月騰落",
+     "value": "+8.4%",
+     "sub": "マイクロソフト",
+     "source": "yfinance終値",
+     "asof": "2026-12-04"
+    },
+    {
+     "label": "S&P500 日次",
+     "value": "-1.5%",
+     "sub": "同日",
+     "source": "yfinance終値",
+     "asof": "2026-12-04"
+    },
+    {
+     "label": "SOX指数 日次",
+     "value": "-6.4%",
+     "sub": "同日",
+     "source": "yfinance終値",
+     "asof": "2026-12-04"
+    },
+    {
+     "label": "米10年利回り",
+     "value": "5.08%",
+     "sub": "2026-12-03",
+     "source": "米財務省",
+     "asof": "2026-12-03"
+    }
+   ],
+   "files": [
+    "/home/runner/work/asset-tracker/asset-tracker/morning-brief/out/2026-12-04_2.png",
+    "/home/runner/work/asset-tracker/asset-tracker/morning-brief/out/2026-12-04_2.txt"
+   ]
+  }
+ ],
+ "skipped": []
+}
