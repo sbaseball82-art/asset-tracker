@@ -4,6 +4,7 @@ on:
     paths:
       - 'app/**'
       - 'scripts/build_asset_log_pro.py'
+      - 'scripts/check_asset_log_pro_mobile.py'
       - 'tests/*asset_log_pro*'
       - '.github/workflows/asset_log_pro_preview.yml'
   workflow_dispatch:
@@ -12,7 +13,7 @@ permissions:
 jobs:
   preview:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -30,6 +31,19 @@ jobs:
           node --check app/sw.js
       - name: Build public-only preview
         run: python scripts/build_asset_log_pro.py --out "${{ runner.temp }}/asset-log-pro-preview"
+      - name: Install mobile browser test engines
+        run: |
+          python -m pip install playwright==1.51.0
+          python -m playwright install --with-deps webkit chromium
+          sudo apt-get install -y fonts-noto-cjk
+      - name: iPhone-size WebKit and Chromium interaction tests
+        run: python scripts/check_asset_log_pro_mobile.py --app "${{ runner.temp }}/asset-log-pro-preview" --out "${{ runner.temp }}/asset-log-pro-mobile-evidence"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: asset-log-pro-mobile-evidence
+          path: ${{ runner.temp }}/asset-log-pro-mobile-evidence/
+          retention-days: 7
       - uses: actions/upload-artifact@v4
         with:
           name: asset-log-pro-preview
