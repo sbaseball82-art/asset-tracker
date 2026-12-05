@@ -1,5 +1,5 @@
 // Self-contained SVG charts. No network, no external libraries or HTML injection.
-const colors=['#51d1d0','#d9b66e','#739feb','#b6a0e7','#ef9d82','#8ccf9c','#e68fba','#92a9bd'];
+const colors=['#51d1d0','#d9b66e','#739feb','#b6a0e7','#ef9d82','#8ccf9c','#e68fba','#92a9bd','#f0cd83','#78c4ef','#d2a0a0','#b9d98b'];
 const ns='http://www.w3.org/2000/svg';
 const finite=v=>typeof v==='number'&&Number.isFinite(v);
 const money=v=>Math.round(v).toLocaleString('ja-JP')+'円';
@@ -19,6 +19,7 @@ export function seriesSegments(points,step){
  for(const p of points){if(!finite(p.x)||!finite(p.y)){prev=null;continue;}if(!prev||(step!==null&&p.x-prev.x!==step)||p.x<=prev.x)out.push([p]);else out.at(-1).push(p);prev=p;}
  return out;
 }
+export function allocationPercent(value,total){const p=value/total*100;return p>0&&p<0.01?'0.01%未満':p>0&&p<1?p.toFixed(2)+'%':p.toFixed(1)+'%';}
 export function donut(box,entries,label,totalLabel){
  if(!entries?.length||entries.some(r=>!finite(r[1])||r[1]<0))return false;
  const total=entries.reduce((s,r)=>s+r[1],0);if(!finite(total)||total<=0)return false;
@@ -30,7 +31,7 @@ export function donut(box,entries,label,totalLabel){
  chart.append(svg('text',{x:100,y:91,'text-anchor':'middle',fill:'#a4b4c9','font-size':12},totalLabel),svg('text',{x:100,y:113,'text-anchor':'middle',fill:'#eef3fb','font-size':15,'font-weight':700},total>=100000?'約'+Math.round(total/10000).toLocaleString('ja-JP')+'万円':money(total)));
  wrap.append(chart);
  const legend=document.createElement('div');legend.className='viz-legend';
- entries.forEach(([name,value],i)=>{const row=document.createElement('div');row.className='viz-legend-row';const dot=svg('svg',{viewBox:'0 0 12 12',width:12,height:12,'aria-hidden':true});dot.append(svg('circle',{cx:6,cy:6,r:5,fill:colors[i%colors.length]}));const title=txt('span',name),amount=txt('strong',(value/total*100).toFixed(1)+'%');title.title=money(value);row.append(dot,title,amount);legend.append(row);});
+ entries.forEach(([name,value],i)=>{const row=document.createElement('div');row.className='viz-legend-row';const dot=svg('svg',{viewBox:'0 0 12 12',width:12,height:12,'aria-hidden':true});dot.append(svg('circle',{cx:6,cy:6,r:5,fill:colors[i%colors.length]}));const title=txt('span',name),amount=txt('strong',allocationPercent(value,total));title.title=money(value);row.append(dot,title,amount);legend.append(row);});
  wrap.append(legend);box.append(wrap);return true;
 }
 export function ringProgress(value,target){return finite(value)&&value>=0&&finite(target)&&target>0?(value/target*100).toFixed(1)+'%':'未算出';}

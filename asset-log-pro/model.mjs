@@ -30,3 +30,23 @@ export function instrumentLabel(symbol, holdings=[]){
  if(h?.category==='fund'&&typeof h.name==='string'&&h.name.trim())return h.name.trim();
  return symbol;
 }
+
+ 
+// Explicit display grouping, not look-through exposure. Every product is counted once.
+const nasdaqCodes=new Set(['QQQ','29313233','89311265']);
+export function allocationGroups(rows,total){
+ if(!Array.isArray(rows)||!rows.length||!finite(total)||total<=0)return null;
+ const seen=new Set(),groups=new Map();
+ for(const row of rows){
+  if(!row||typeof row.symbol!=='string'||!row.symbol||seen.has(row.symbol)||!finite(row.curr_jpy)||row.curr_jpy<0||row.stale||row.missing)return null;
+  seen.add(row.symbol);
+  const grouped=nasdaqCodes.has(row.symbol),key=grouped?'index:NASDAQ100':'product:'+row.symbol;
+  const label=grouped?'NASDAQ100':instrumentLabel(row.symbol,rows);
+  if(!groups.has(key))groups.set(key,{key,label,value:0,members:[]});
+  const g=groups.get(key);g.value+=row.curr_jpy;g.members.push({symbol:row.symbol,label:instrumentLabel(row.symbol,rows),value:row.curr_jpy});
+ }
+ const result=[...groups.values()].sort((a,b)=>b.value-a.value||a.key.localeCompare(b.key));
+ if(Math.abs(result.reduce((s,g)=>s+g.value,0)-total)>1)return null;
+ for(const g of result)g.members.sort((a,b)=>b.value-a.value||a.symbol.localeCompare(b.symbol));
+ return result;
+}
