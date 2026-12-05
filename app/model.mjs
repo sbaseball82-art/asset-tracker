@@ -71,3 +71,28 @@ export function historyStats(rows){
  const values=rows.map(r=>r.total_jpy),first=values[0],last=values.at(-1);
  return {min:Math.min(...values),max:Math.max(...values),first,last,count:values.length,change:values.length>=2?last-first:null,changePct:values.length>=2&&first>0?(last-first)/first*100:null};
 }
+
+ 
+// Observed balance drawdown: NOT investment return (cash flows are included).
+export function balanceDrawdown(rows){
+ if(!Array.isArray(rows)||rows.length<2)return null;
+ let peak=null,peakDate=null,worst=null,points=[],prev=-Infinity;
+ for(const r of rows){
+  const t=dayStamp(r?.date),v=r?.total_jpy;
+  if(t===null||t<=prev||!validAmount(v)||r.complete!==true||r.stale!==false)return null;
+  prev=t;
+  if(peak===null||v>peak){peak=v;peakDate=r.date;}
+  const drop=peak>0?(v-peak)/peak*100:null;
+  points.push({x:t/DAY,y:drop,label:r.date.slice(5).replace('-','/'),date:r.date});
+  if(drop!==null&&(worst===null||drop<worst.pct))worst={pct:drop,peakDate,troughDate:r.date};
+ }
+ return worst===null?null:{points,worst,current:points.at(-1).y,count:rows.length,from:rows[0].date,to:rows.at(-1).date};
+}
+export function allocationConcentration(rows,total){
+ const groups=allocationGroups(rows,total);
+ if(!groups)return null;
+ const positive=groups.filter(g=>g.value>0);
+ if(!positive.length)return null;
+ const top=positive.slice(0,3);
+ return {largest:top[0],top,topPct:top.reduce((sum,g)=>sum+g.value,0)/total*100,groupCount:positive.length};
+}
