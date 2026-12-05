@@ -2,7 +2,9 @@ import copy
 import unittest
 from src.portfolio_dividends import analyze_dividends, year_start
 from datetime import date
-from scripts.fetch_public_dividends import checked_events
+from scripts.fetch_public_dividends import checked_events, completed_sessions
+from src.official_dividends import merge_verified_snapshot
+from datetime import datetime, timezone
 
 def inputs():
     p={"date":"2026-12-05","complete":True,"status":"ok","total_jpy":200000,
@@ -64,6 +66,20 @@ class DividendTest(unittest.TestCase):
         f["instruments"]={};a=analyze_dividends(p,f)
         self.assertEqual(len(a["excluded"]),2);self.assertIsNone(a["annual_jpy"])
         self.assertEqual(a["monthly"],[])
+    def test_completed_sessions_at_japan_morning(self):
+        class Stamp:
+            def __init__(self,value): self.value=datetime.fromisoformat(value)
+            def to_pydatetime(self): return self.value
+        class Schedule:
+            def iterrows(self):
+                return [(datetime(2026,12,7),{"market_close":Stamp("2026-12-07T21:00:00+00:00")}),
+                        (datetime(2026,12,8),{"market_close":Stamp("2026-12-08T21:00:00+00:00")})]
+        self.assertEqual(completed_sessions(Schedule(),datetime.fromisoformat("2026-12-08T07:00:00+09:00")),[date(2026,12,7)])
+    def test_official_history_is_date_bounded(self):
+        f=merge_verified_snapshot({"as_of":"2026-12-05","is_sample":False,"instruments":{}})
+        self.assertEqual(len(f["instruments"]["HDV"]["events"]),8)
+        self.assertEqual(sum(x["amount"] for x in f["instruments"]["8931224C"]["events"]),370)
+        self.assertEqual(merge_verified_snapshot({"as_of":"2026-12-06","is_sample":False,"instruments":{}})["instruments"],{})
     def test_leap_day(self):
         self.assertEqual(year_start(date(2024,2,29)),date(2023,3,1))
 if __name__=="__main__":

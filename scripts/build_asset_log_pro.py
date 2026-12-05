@@ -14,7 +14,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 from src.portfolio_attribution import analyze_attribution
 from src.portfolio_dividends import analyze_dividends
-SHELL = ("index.html", "app.css", "app.js", "model.mjs", "private-storage.mjs", "manifest.webmanifest", "icon.svg", "sw.js")
+SHELL = ("index.html", "app.css", "app.js", "model.mjs", "private-storage.mjs", "income.mjs", "manifest.webmanifest", "icon.svg", "sw.js")
 COMPARISON_FIELDS = ("base_date", "base_jpy", "change_jpy", "change_pct", "gross_change_jpy", "cash_flow_jpy")
 HOLDING_FIELDS = ("name", "curr_jpy", "change_pct", "curr_date", "stale", "missing")
 HISTORY_FIELDS = ("date", "total_jpy", "complete", "stale")

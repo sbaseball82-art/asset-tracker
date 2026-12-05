@@ -1,6 +1,6 @@
 // Cache only static app shell; never cache personal inputs or portfolio JSON.
-const CACHE='asset-log-pro-shell-v6';
-const SHELL=['./','./index.html','./app.css','./app.js','./model.mjs','./private-storage.mjs','./manifest.webmanifest','./icon.svg','./apple-touch-icon.png','./icon-192.png','./icon-512.png'];
+const CACHE='asset-log-pro-shell-v7';
+const SHELL=['./','./index.html','./app.css','./app.js','./model.mjs','./private-storage.mjs','./income.mjs','./manifest.webmanifest','./icon.svg','./apple-touch-icon.png','./icon-192.png','./icon-512.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL))));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('asset-log-pro-shell-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 const allowed=new Set(SHELL.map(p=>new URL(p,self.registration.scope).href));
