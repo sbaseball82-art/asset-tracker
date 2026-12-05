@@ -1,7 +1,7 @@
 import {groupedValues,donut,ring,linePlot,monthlyBars,allocationPercent} from './charts.mjs';
 import {emptyIncome,validateIncome,summarizeIncome,dividendScenario} from './income.mjs';
 import {MAX_BACKUP_BYTES,parseEnvelope,seal,unseal} from './private-storage.mjs';
-import {finite,validAmount,parseAmount,registeredTotal,investmentCapacity,project,hitYear,instrumentLabel,allocationGroups} from './model.mjs';
+import {finite,validAmount,parseAmount,registeredTotal,investmentCapacity,project,hitYear,instrumentLabel,allocationGroups,historyWindow,historyStats} from './model.mjs';
 const $=id=>document.getElementById(id), yen=v=>finite(v)?Math.round(v).toLocaleString('ja-JP')+'円':'未確認', man=v=>finite(v)?v.toLocaleString('ja-JP',{maximumFractionDigits:2})+'万円':'未確認', sign=v=>finite(v)?(v>0?'+':'')+yen(v):'未確認', pct=v=>finite(v)?v.toFixed(2)+'%':'未確認';
 const set=(id,v)=>{$(id).textContent=v;}, el=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
 function line(parent,label,value){const e=el('div');e.className='line';e.append(el('span',label),el('strong',value));parent.append(e);}
@@ -28,19 +28,26 @@ function updatePlan(){
  for(const target of [1e8,2e8,3e8]){const hit=hitYear(out,target);line(box,(target/1e8)+'億円',hit===null?'50年以内未到達':hit===0?'到達済み':hit+'年後');}
  for(const n of [5,10,20,30])line(box,n+'年後の試算',yen(out[n]));
 }
+let historyDays=90,allocationMode='grouped';
 function renderChart(){
- const box=$('chart');box.replaceChildren();
- const h=(Array.isArray(data?.history)?data.history:[]).filter(x=>x.complete===true&&x.stale===false&&finite(x.total_jpy)&&typeof x.date==='string'&&Number.isFinite(Date.parse(x.date))).sort((a,b)=>a.date.localeCompare(b.date)).slice(-90);
- if(h.length<2){set('chartCaption','検証済み履歴が不足しています。');return;}
- const vs=h.map(x=>x.total_jpy),lo=Math.min(...vs),hi=Math.max(...vs),span=hi-lo||1,dates=h.map(x=>Date.parse(x.date)),duration=dates.at(-1)-dates[0]||1;
+ const box=$('chart'),stats=$('historyStats');box.replaceChildren();stats.replaceChildren();
+ const h=historyWindow(data?.history,data?.date,historyDays),s=historyStats(h);
+ if(!s){set('chartCaption','選択期間に検証済み履歴がありません。');return;}
+ const summary=el('div');summary.className='history-stats';
+ for(const [label,value] of [['評価額差（入出金含む）',sign(s.change)],['評価額の変化率',pct(s.changePct)],['期間内最高額',yen(s.max)],['期間内最低額',yen(s.min)]]){
+  const cell=el('div');cell.append(el('small',label),el('strong',value));summary.append(cell);
+ }stats.append(summary);
+ if(h.length<2){set('chartCaption',h[0].date+' ／ 記録1件。推移・増減の算出には2件以上必要です。');return;}
+ const vs=h.map(x=>x.total_jpy),lo=s.min,hi=s.max,span=hi-lo||1,dates=h.map(x=>Date.parse(x.date)),duration=dates.at(-1)-dates[0]||1;
  const svg=(tag,attrs)=>{const e=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);return e;};
  const left=48,right=311,top=12,bottom=113;
  const axisText=(x,y,value,anchor)=>{const node=svg('text',{x,y,fill:'#a4b4c9','font-size':10,'text-anchor':anchor});node.textContent=value;box.append(node);};
  for(let i=0;i<3;i++){const y=bottom-(bottom-top)*i/2;box.append(svg('line',{x1:left,x2:right,y1:y,y2:y,stroke:'#26374d'}));axisText(left-4,y+3,Math.round((lo+(hi-lo)*i/2)/10000).toLocaleString('ja-JP')+'万','end');}
  axisText(left,137,h[0].date.slice(5).replace('-','/'),'start');axisText(right,137,h.at(-1).date.slice(5).replace('-','/'),'end');
- // Do not draw a line across missing or stale dates.
- for(let i=1;i<h.length;i++){if(dates[i]-dates[i-1]!==86400000)continue;const xy=j=>[left+(dates[j]-dates[0])/duration*(right-left),bottom-(hi===lo?0.5:(vs[j]-lo)/span)*(bottom-top)];const [x1,y1]=xy(i-1),[x2,y2]=xy(i);box.append(svg('line',{x1,y1,x2,y2,stroke:'#51d1d0','stroke-width':2.5}));}
- set('chartCaption',h[0].date+' ～ '+h.at(-1).date+' ／ 最小 '+yen(lo)+'・最大 '+yen(hi)+'（欠損日は線を接続しません）');
+ const xy=j=>[left+(dates[j]-dates[0])/duration*(right-left),bottom-(hi===lo?0.5:(vs[j]-lo)/span)*(bottom-top)];
+ for(let i=1;i<h.length;i++){if(dates[i]-dates[i-1]!==86400000)continue;const [x1,y1]=xy(i-1),[x2,y2]=xy(i);box.append(svg('line',{x1,y1,x2,y2,stroke:'#51d1d0','stroke-width':2.5}));}
+ for(let i=0;i<h.length;i++){const [cx,cy]=xy(i);const dot=svg('circle',{cx,cy,r:2,fill:'#51d1d0'});const title=svg('title',{});title.textContent=h[i].date+' '+yen(vs[i]);dot.append(title);box.append(dot);}
+ set('chartCaption',h[0].date+' ～ '+h.at(-1).date+' ／ '+s.count+'件の記録（欠損日は線を接続しません）');
 }
 function renderAttribution(ok){
  const snap=$('snapshotBridge'),quotes=$('quoteAttribution');snap.replaceChildren();quotes.replaceChildren();
@@ -162,11 +169,11 @@ function renderAllocation(ok,total,rows){
  const labels={stocks:'個別株',etf:'ETF',fund:'投資信託'};
  const valid=ok&&rows.length&&rows.every(r=>!r.stale&&!r.missing&&Object.hasOwn(labels,r.category));
  const groups=valid?allocationGroups(rows,total):null;
- const entries=groups?.map(g=>[g.label,g.value]);
+ const entries=groups?(allocationMode==='grouped'?groups.map(g=>[g.label,g.value]):rows.map(r=>[displaySymbol(r.symbol),r.curr_jpy]).sort((a,b)=>b[1]-a[1])):null;
  if(!donut(holdings,entries,'公開資産の指数・商品別配分','公開資産'))holdings.append(el('p','検証済みの構成データが不足しています。'));
  else {
-  const info=el('p',rows.length+'商品 → '+groups.length+'区分 ／ 全商品表示');info.className='muted allocation-info';holdings.append(info);
-  for(const g of groups.filter(g=>g.members.length>1)){
+  const info=el('p',allocationMode==='grouped'?rows.length+'商品 → '+groups.length+'区分 ／ 全商品表示':rows.length+'商品 ／ 個別表示');info.className='muted allocation-info';holdings.append(info);
+  for(const g of groups.filter(g=>allocationMode==='grouped'&&g.members.length>1)){
    const detail=el('details');detail.className='allocation-detail';
    const title=el('summary',g.label+'の内訳（'+g.members.length+'商品・'+allocationPercent(g.value,total)+'）');detail.append(title);
    for(const member of g.members)line(detail,member.label+'（'+allocationPercent(member.value,total)+'）',yen(member.value));
@@ -179,8 +186,9 @@ function renderAllocation(ok,total,rows){
 function render(){
  const total=current(),ok=total!==null;
  set('total',ok?yen(total):'算出保留');set('status',ok?'公開データを反映':'データ要確認');
- set('asof','取得日時 '+(Number.isFinite(Date.parse(data?.updated_at))?new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(data.updated_at))+' JST':'不明'));set('quality',data?.status==='degraded'?'旧価格等を含むため算出保留':data?.complete===false?'価格不足':data&&!snapshotFresh()?'更新日時が古いか不正なため算出保留':data?'価格基準日・更新日時をご確認ください。':'公開データ未取得');
+ set('asof','資産記録日 '+(data?.date||'不明')+' ／ 取得日時 '+(Number.isFinite(Date.parse(data?.updated_at))?new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(data.updated_at))+' JST':'不明'));set('quality',data?.status==='degraded'?'旧価格等を含むため算出保留':data?.complete===false?'価格不足':data&&!snapshotFresh()?'更新日時が古いか不正なため算出保留':data?'価格基準日・更新日時をご確認ください。':'公開データ未取得');
  const day=data?.comparisons?.day;set('day',ok&&day?'前日比 '+sign(day.change_jpy)+'（'+pct(day.change_pct)+'）':'前日比 未確認');$('day').className=ok&&finite(day?.change_jpy)?day.change_jpy>=0?'positive':'negative':'muted';
+ const quick=$('homeComparisons');quick.replaceChildren();for(const [key,label] of [['week','週間・概算拠出調整後'],['month','月間・概算拠出調整後']]){const item=el('div'),value=ok?data.comparisons?.[key]:null;const amount=el('strong',value?sign(value.change_jpy):'未確認');if(finite(value?.change_jpy))amount.className=value.change_jpy>=0?'positive':'negative';item.append(el('small',label),amount,el('small',pct(value?.change_pct)));quick.append(item);}
  const goals=$('goals');goals.replaceChildren();const rings=el('div');rings.className='viz-rings';for(const target of [1e8,2e8,3e8])ring(rings,ok?total:null,target,target/1e8+'億円',ok?'残り '+yen(Math.max(0,target-total)):'未確認');goals.append(rings);
  const comps=$('comparisons');comps.replaceChildren();for(const [k,l] of [['day','前日'],['week','先週'],['month','先月'],['ytd','年初来']]){const c=ok?data.comparisons?.[k]:null;line(comps,l,c?sign(c.change_jpy)+' / '+pct(c.change_pct):'未確認');if(c){line(comps,'　総額差 / 概算拠出',sign(c.gross_change_jpy)+' / '+sign(c.cash_flow_jpy));}}
  renderAttribution(ok);renderDividends(ok);renderIncome();
@@ -257,4 +265,6 @@ async function copy(text,isAI=false){if(!text)return;try{await navigator.clipboa
 $('copyPost').addEventListener('click',()=>copy(postText));$('copyAI').addEventListener('click',()=>copy(aiText,true));$('refresh').addEventListener('click',refresh);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refresh();});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+for(const b of document.querySelectorAll('[data-history-days]'))b.addEventListener('click',()=>{historyDays=b.dataset.historyDays==='all'?null:Number(b.dataset.historyDays);for(const other of document.querySelectorAll('[data-history-days]'))other.setAttribute('aria-pressed',String(other===b));renderChart();});
+for(const b of document.querySelectorAll('[data-allocation-mode]'))b.addEventListener('click',()=>{allocationMode=b.dataset.allocationMode;for(const other of document.querySelectorAll('[data-allocation-mode]'))other.setAttribute('aria-pressed',String(other===b));const total=current();renderAllocation(total!==null,total,Array.isArray(data?.holdings)?data.holdings:[]);});
 updatePlan();renderIncome();refresh();
