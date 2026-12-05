@@ -72,6 +72,9 @@ def run(browser_type, name, device, url, out, source, full=False):
     expect(page.locator("#total")).to_have_text("30,000,000円")
     expect(page.locator("#day")).to_contain_text("+100,000円")
     assert page.locator("#chart line").count() == 5
+    expect(page.locator("#allocationChart .viz-donut")).to_be_visible()
+    assert page.locator("#goals .viz-ring").count()==3
+    assert page.locator("#homeIncomeGoals .viz-ring").count()==3
     expect(page.locator("#dividendHome")).to_contain_text("3,000円")
     expect(page.locator("#dividendHome")).to_contain_text("一部のみ取得")
     for tab in ["home", "analysis", "plan", "studio", "settings"]:
@@ -83,6 +86,8 @@ def run(browser_type, name, device, url, out, source, full=False):
         expect(page.locator("#analysis")).to_be_visible()
         expect(page.locator("#dividendDetailCard")).to_be_visible()
         expect(page.locator("#dividendSummary")).to_contain_text("権利落ち月別")
+        expect(page.locator("#dividendSummary .viz-donut")).to_be_visible()
+        expect(page.locator("#dividendSummary svg[aria-label=\"権利落ち月別の配当参考額\"]")).to_be_visible()
         check_page(page, "analysis")
         expect(page.locator("#snapshotBridge")).to_contain_text("+100,000円")
         expect(page.locator("#quoteAttribution")).to_contain_text("+150,000円")
@@ -106,6 +111,8 @@ def run(browser_type, name, device, url, out, source, full=False):
         expect(page.locator("#privateCalendar")).to_contain_text("2027-01-15")
         page.locator("#simIncome").fill("100000")
         expect(page.locator("#incomeProjection")).to_contain_text("127,628円")
+        expect(page.locator("#incomeProjection .viz-svg")).to_be_visible()
+        expect(page.locator("#incomeGrowth .viz-svg")).to_be_visible()
         check_page(page, "plan")
         page.locator("#asset0").fill("1234.56")
         expect(page.locator("#privateTotal")).to_have_text("算出保留")
@@ -233,6 +240,7 @@ def run(browser_type, name, device, url, out, source, full=False):
             check_page(page, "home")
             expect(page.locator("#quality")).to_contain_text(quality)
             expect(page.locator("#total")).to_have_text("算出保留")
+            assert page.locator("#allocationChart .viz-donut").count()==0
             check_page(page, "analysis")
             expect(page.locator("#quoteAttribution")).to_contain_text("不足")
             expect(page.locator("#dividendSummary")).to_contain_text("未算出")
