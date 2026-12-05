@@ -6,6 +6,8 @@ on:
       - 'scripts/build_asset_log_pro.py'
       - 'src/portfolio_attribution.py'
       - 'src/portfolio_dividends.py'
+      - 'src/official_dividends.py'
+      - '.github/workflows/asset_log_pro_daily.yml'
       - 'scripts/fetch_public_dividends.py'
       - 'scripts/check_asset_log_pro_mobile.py'
       - 'tests/*asset_log_pro*'
