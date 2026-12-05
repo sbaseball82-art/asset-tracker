@@ -4,6 +4,8 @@ import argparse
 import json
 import math
 import shutil
+import struct
+import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -47,6 +49,25 @@ def export_portfolio(source):
     }
 
 
+def write_icon(path: Path, size: int):
+    """Dependency-free PNG icon for iOS Home Screen and manifest."""
+    points = [(0.19, .67), (.37, .49), (.51, .59), (.79, .27), (.63, .27), (.79, .27), (.79, .43)]
+    segments = list(zip(points, points[1:]))
+    def near(x, y, a, b):
+        dx, dy = b[0]-a[0], b[1]-a[1]
+        t = max(0, min(1, ((x-a[0])*dx+(y-a[1])*dy)/(dx*dx+dy*dy)))
+        return (x-a[0]-t*dx)**2+(y-a[1]-t*dy)**2 < .018**2
+    raw = bytearray()
+    for j in range(size):
+        raw.append(0)
+        for i in range(size):
+            x,y=(i+.5)/size,(j+.5)/size
+            raw.extend((81,209,208) if any(near(x,y,a,b) for a,b in segments) else (11,18,32))
+    def chunk(tag, data):
+        return struct.pack(">I", len(data))+tag+data+struct.pack(">I", zlib.crc32(tag+data)&0xffffffff)
+    path.write_bytes(b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",size,size,8,2,0,0,0))+chunk(b"IDAT",zlib.compress(raw))+chunk(b"IEND",b""))
+
+
 def build(source: Path, out: Path):
     out = out.resolve()
     # Never overwrite arbitrary or existing directories.
@@ -56,6 +77,8 @@ def build(source: Path, out: Path):
     out.mkdir(parents=True)
     for name in SHELL:
         shutil.copyfile(ROOT / "app" / name, out / name)
+    for name, size in (("apple-touch-icon.png", 180), ("icon-192.png", 192), ("icon-512.png", 512)):
+        write_icon(out / name, size)
     (out / "data").mkdir()
     (out / "data" / "portfolio.json").write_text(
         json.dumps(payload, ensure_ascii=False, allow_nan=False), encoding="utf-8")
