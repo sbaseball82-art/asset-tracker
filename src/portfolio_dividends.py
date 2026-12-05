@@ -124,7 +124,16 @@ def analyze_dividends(portfolio, feed=None):
                         covered_value+=h["curr_jpy"]
         if reason:
             result["excluded"].append({"symbol":symbol,"reason":reason})
-    result["calendar"].sort(key=lambda r:(r["ex_date"],r["symbol"]),reverse=True)
+    # Only accept known issuer schedule entries; never invent a payment date.
+    held={symbol for _,symbol,_ in holdings}
+    for event in (feed or {}).get("schedule",[]):
+        if not isinstance(event,dict) or event.get("symbol") not in held or event.get("status")!="scheduled":
+            continue
+        ex,pay=iso(event.get("ex_date")),iso(event.get("pay_date"))
+        if ex is None or ex<=as_of or (ex-as_of).days>366 or (event.get("pay_date") is not None and (pay is None or pay<ex)):
+            continue
+        result["calendar"].append({"symbol":event["symbol"],"ex_date":ex.isoformat(),"pay_date":pay.isoformat() if pay else None,"status":"scheduled"})
+    result["calendar"].sort(key=lambda r:(r["status"]!="scheduled",r["ex_date"],r["symbol"]))
     result["covered_count"]=len(result["rows"])
     result["coverage_pct"]=round(covered_value/total*100,2)
     if result["rows"]:
