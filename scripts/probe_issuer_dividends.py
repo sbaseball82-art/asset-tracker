@@ -5,7 +5,7 @@ from datetime import date, datetime, timezone
 from html.parser import HTMLParser
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
-from urllib.request import Request, urlopen
+from urllib.request import Request, HTTPRedirectHandler, build_opener
 from urllib.parse import urlparse
 import argparse
 import json
@@ -72,6 +72,9 @@ def parse_hdv(html,asof):
     selected=[r for r in events if start<=r[0]<=asof]
     if not selected:raise ValueError("no verified distribution records")
     anchor={date.fromisoformat(ex):(date.fromisoformat(pay),Decimal(str(amount))) for ex,pay,amount in HDV}
+    required={dt for dt in anchor if start<=dt<=asof}
+    if not required or not required.issubset({r[0] for r in selected}):
+        raise ValueError("missing reviewed HDV history")
     matches=0
     for ex,pay,total,income in selected:
         if ex in anchor:
@@ -94,14 +97,25 @@ def parse_sbi(html,asof):
     if not selected:raise ValueError("SBI distribution notices unavailable")
     if [r[1] for r in selected]!=list(range(selected[0][1],selected[-1][1]+1)):
         raise ValueError("missing SBI notice sequence")
-    anchor={date.fromisoformat(dt):value for dt,value in SBI}
+    # Issuer notices explicitly identify these as notices 3, 4, 5 and 6.
+    anchor={date.fromisoformat(dt):(seq,value) for seq,(dt,value) in enumerate(SBI,3)}
+    required={dt for dt in anchor if year_start(asof)<=dt<=asof}
+    if not required or not required.issubset({r[0] for r in selected}):
+        raise ValueError("missing reviewed SBI history")
     for dt,seq,value in selected:
-        if dt in anchor and value!=anchor[dt]:raise ValueError("SBI known distribution mismatch")
+        if dt in anchor and (seq,value)!=anchor[dt]:raise ValueError("SBI known distribution mismatch")
     return [{"decision_date":dt.isoformat(),"notice_number":seq,"amount_per_10000_units":value} for dt,seq,value in selected]
+
+class SameOriginRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        src,dst=urlparse(req.full_url),urlparse(newurl)
+        if dst.scheme!="https" or dst.netloc!=src.netloc or dst.username or dst.password:
+            raise ValueError("issuer redirect changed origin")
+        return super().redirect_request(req,fp,code,msg,headers,newurl)
 
 def retrieve(url):
     req=Request(url,headers={"User-Agent":"Mozilla/5.0 ASSET-LOG-PRO public data verification"})
-    with urlopen(req,timeout=20) as response:
+    with build_opener(SameOriginRedirect()).open(req,timeout=20) as response:
         final=urlparse(response.geturl());expected=urlparse(url)
         if final.scheme!="https" or final.netloc!=expected.netloc:raise ValueError("issuer redirect changed origin")
         b=response.read(8_000_001)
