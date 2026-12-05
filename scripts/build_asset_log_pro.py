@@ -1,0 +1,94 @@
+"""Build a standalone public PWA artifact. Never read private account data."""
+from __future__ import annotations
+import argparse
+import json
+import math
+import shutil
+import struct
+import zlib
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SHELL = ("index.html", "app.css", "app.js", "model.mjs", "manifest.webmanifest", "icon.svg", "sw.js")
+COMPARISON_FIELDS = ("base_date", "base_jpy", "change_jpy", "change_pct", "gross_change_jpy", "cash_flow_jpy")
+HOLDING_FIELDS = ("name", "curr_jpy", "change_pct", "curr_date", "stale", "missing")
+HISTORY_FIELDS = ("date", "total_jpy", "complete", "stale")
+
+
+def scalar(value):
+    if value is None or isinstance(value, (str, bool)):
+        return value
+    if isinstance(value, (int, float)) and math.isfinite(value):
+        return value
+    return None
+
+
+def pick(row, names):
+    if not isinstance(row, dict):
+        return {}
+    return {key: scalar(row.get(key)) for key in names}
+
+
+def export_portfolio(source):
+    """Explicit allowlist. Never copy arbitrary nested data or notes."""
+    comparisons = source.get("comparisons") or {}
+    analysis = source.get("analysis") or {}
+    rows = []
+    for category in ("stocks", "etf", "fund"):
+        for symbol, row in (source.get(category) or {}).items():
+            rows.append({"category": category, "symbol": str(symbol), **pick(row, HOLDING_FIELDS)})
+    return {
+        "schema_version": 1,
+        **pick(source, ("date", "updated_at", "total_jpy", "complete", "status")),
+        "comparisons": {key: pick(comparisons[key], COMPARISON_FIELDS)
+                        if isinstance(comparisons.get(key), dict) else None
+                        for key in ("day", "week", "month", "ytd")},
+        "holdings": rows,
+        "history": [pick(row, HISTORY_FIELDS) for row in (source.get("history") or [])[-400:]],
+        "direct_usd_per_yen_jpy": scalar((analysis.get("direct_usd_exposure") or {}).get("per_yen_jpy")),
+    }
+
+
+def write_icon(path: Path, size: int):
+    """Dependency-free PNG icon for iOS Home Screen and manifest."""
+    points = [(0.19, .67), (.37, .49), (.51, .59), (.79, .27), (.63, .27), (.79, .27), (.79, .43)]
+    segments = list(zip(points, points[1:]))
+    def near(x, y, a, b):
+        dx, dy = b[0]-a[0], b[1]-a[1]
+        t = max(0, min(1, ((x-a[0])*dx+(y-a[1])*dy)/(dx*dx+dy*dy)))
+        return (x-a[0]-t*dx)**2+(y-a[1]-t*dy)**2 < .018**2
+    raw = bytearray()
+    for j in range(size):
+        raw.append(0)
+        for i in range(size):
+            x,y=(i+.5)/size,(j+.5)/size
+            raw.extend((81,209,208) if any(near(x,y,a,b) for a,b in segments) else (11,18,32))
+    def chunk(tag, data):
+        return struct.pack(">I", len(data))+tag+data+struct.pack(">I", zlib.crc32(tag+data)&0xffffffff)
+    path.write_bytes(b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",size,size,8,2,0,0,0))+chunk(b"IDAT",zlib.compress(raw))+chunk(b"IEND",b""))
+
+
+def build(source: Path, out: Path):
+    out = out.resolve()
+    # Never overwrite arbitrary or existing directories.
+    if out.exists():
+        raise FileExistsError(f"Use a new output directory: {out}")
+    payload = export_portfolio(json.loads(source.read_text(encoding="utf-8")))
+    out.mkdir(parents=True)
+    for name in SHELL:
+        shutil.copyfile(ROOT / "app" / name, out / name)
+    for name, size in (("apple-touch-icon.png", 180), ("icon-192.png", 192), ("icon-512.png", 512)):
+        write_icon(out / name, size)
+    (out / "data").mkdir()
+    (out / "data" / "portfolio.json").write_text(
+        json.dumps(payload, ensure_ascii=False, allow_nan=False), encoding="utf-8")
+    (out / ".nojekyll").touch()
+    return out
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser()
+    p.add_argument("--source", type=Path, default=ROOT / "portfolio.json")
+    p.add_argument("--out", type=Path, required=True)
+    args = p.parse_args()
+    print(build(args.source, args.out))

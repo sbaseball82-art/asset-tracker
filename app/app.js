@@ -1,0 +1,73 @@
+import {finite,validAmount,parseAmount,registeredTotal,investmentCapacity,project,hitYear} from './model.mjs';
+const $=id=>document.getElementById(id), yen=v=>finite(v)?Math.round(v).toLocaleString('ja-JP')+'円':'未確認', man=v=>finite(v)?v.toLocaleString('ja-JP',{maximumFractionDigits:2})+'万円':'未確認', sign=v=>finite(v)?(v>0?'+':'')+yen(v):'未確認', pct=v=>finite(v)?v.toFixed(2)+'%':'未確認';
+const set=(id,v)=>{$(id).textContent=v;}, el=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
+function line(parent,label,value){const e=el('div');e.className='line';e.append(el('span',label),el('strong',value));parent.append(e);}
+const assetTypes=['現金（手元）','預金','NISA（公開分を除く）','iDeCo（公開分を除く）','企業型DC（公開分を除く）','その他投資（公開分を除く）'];
+assetTypes.forEach((label,i)=>{const l=el('label',label+'（万円）');const inp=el('input');inp.id='asset'+i;inp.type='number';inp.inputMode='decimal';inp.min='0';inp.max='10000000';inp.step='any';inp.placeholder='未登録';l.append(inp);$('assets').append(l);});
+const ids=[...assetTypes.map((_,i)=>'asset'+i),'gross','net','expenses','annual','rate','base'];
+let data=null,postText='',aiText='',refreshId=0;
+function snapshotFresh(){const stamp=Date.parse(data?.updated_at||'');const age=Date.now()-stamp;return Number.isFinite(age)&&age>=-3600000&&age<=4*86400000;}
+function current(){return data?.complete===true&&data.status==='ok'&&snapshotFresh()&&validAmount(data.total_jpy)?data.total_jpy:null;}
+function updatePlan(){
+ const amount=registeredTotal(current(),assetTypes.map((_,i)=>parseAmount($('asset'+i).value)),$('verified').checked&&!assetTypes.some((_,i)=>!$('asset'+i).validity.valid));
+ const invalidAsset=assetTypes.some((_,i)=>$('asset'+i).validity.badInput||($('asset'+i).value!==''&&parseAmount($('asset'+i).value)===null));
+ const entered=assetTypes.filter((_,i)=>parseAmount($('asset'+i).value)!==null).length;
+ set('privateTotal',amount===null?'算出保留':yen(amount));
+ set('privateCoverage',invalidAsset?'入力エラー：追加資産は0以上の有効な金額を入力してください。':entered+'/'+assetTypes.length+'項目登録済み。未登録資産は含まれません。');
+ const gross=parseAmount($('gross').value),net=parseAmount($('net').value),exp=parseAmount($('expenses').value),cap=investmentCapacity(net,exp);
+ const consistent=['gross','net','expenses'].every(id=>$(id).validity.valid)&&(gross===null||net===null||net<=gross);
+ set('capacity',!consistent?'入力エラー：金額の範囲または額面と手取りをご確認ください。':cap===null?'年間投資余力：未計算':'年間投資余力：'+man(cap));
+ $('applyCapacity').disabled=!consistent||cap===null||cap<0;
+ const start=$('base').value==='private'?amount:current(),a=parseAmount($('annual').value),r=$('rate').value.trim()===''?null:Number($('rate').value);
+ const out=$('annual').validity.valid&&$('rate').validity.valid?project(start,a,r):null,box=$('projection');box.replaceChildren();
+ if(!out){box.append(el('p','有効な開始資産・投資額・利回りを入力してください。'));return;}
+ for(const target of [1e8,2e8,3e8]){const hit=hitYear(out,target);line(box,(target/1e8)+'億円',hit===null?'50年以内未到達':hit===0?'到達済み':hit+'年後');}
+ for(const n of [5,10,20,30])line(box,n+'年後の試算',yen(out[n]));
+}
+function renderChart(){
+ const box=$('chart');box.replaceChildren();
+ const h=(Array.isArray(data?.history)?data.history:[]).filter(x=>x.complete===true&&x.stale===false&&finite(x.total_jpy)&&typeof x.date==='string'&&Number.isFinite(Date.parse(x.date))).sort((a,b)=>a.date.localeCompare(b.date)).slice(-90);
+ if(h.length<2){set('chartCaption','検証済み履歴が不足しています。');return;}
+ const vs=h.map(x=>x.total_jpy),lo=Math.min(...vs),hi=Math.max(...vs),span=hi-lo||1,dates=h.map(x=>Date.parse(x.date)),duration=dates.at(-1)-dates[0]||1;
+ const svg=(tag,attrs)=>{const e=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);return e;};
+ for(let i=1;i<=3;i++)box.append(svg('line',{x1:0,x2:320,y1:i*25,y2:i*25,stroke:'#26374d'}));
+ // Do not draw a line across missing or stale dates.
+ for(let i=1;i<h.length;i++){if(dates[i]-dates[i-1]!==86400000)continue;const xy=j=>[(dates[j]-dates[0])/duration*310+5,90-(vs[j]-lo)/span*80];const [x1,y1]=xy(i-1),[x2,y2]=xy(i);box.append(svg('line',{x1,y1,x2,y2,stroke:'#51d1d0','stroke-width':2.5}));}
+ set('chartCaption',h[0].date+' ～ '+h.at(-1).date+' ／ 最小 '+yen(lo)+'・最大 '+yen(hi)+'（欠損日は線を接続しません）');
+}
+function render(){
+ const total=current(),ok=total!==null;
+ set('total',ok?yen(total):'算出保留');set('status',ok?'公開データを反映':'データ要確認');
+ set('asof','取得日時 '+(data?.updated_at||'不明'));set('quality',data?.status==='degraded'?'旧価格等を含むため算出保留':data?.complete===false?'価格不足':data&&!snapshotFresh()?'更新日時が古いか不正なため算出保留':data?'価格基準日・更新日時をご確認ください。':'公開データ未取得');
+ const day=data?.comparisons?.day;set('day',ok&&day?'前日比 '+sign(day.change_jpy)+'（'+pct(day.change_pct)+'）':'前日比 未確認');$('day').className=ok&&finite(day?.change_jpy)?day.change_jpy>=0?'positive':'negative':'muted';
+ const goals=$('goals');goals.replaceChildren();for(const target of [1e8,2e8,3e8]){line(goals,target/1e8+'億円',ok?pct(total/target*100):'未確認');if(ok){const p=el('progress');p.max=target;p.value=Math.min(total,target);p.setAttribute('aria-label',target/1e8+'億円への進捗');goals.append(p);}}
+ const comps=$('comparisons');comps.replaceChildren();for(const [k,l] of [['day','前日'],['week','先週'],['month','先月'],['ytd','年初来']]){const c=ok?data.comparisons?.[k]:null;line(comps,l,c?sign(c.change_jpy)+' / '+pct(c.change_pct):'未確認');if(c){line(comps,'　総額差 / 概算拠出',sign(c.gross_change_jpy)+' / '+sign(c.cash_flow_jpy));}}
+ const holdings=$('holdings');holdings.replaceChildren();const rows=Array.isArray(data?.holdings)?data.holdings:[];for(const r of [...rows].sort((a,b)=>(b.curr_jpy??-1)-(a.curr_jpy??-1))){line(holdings,r.name+' / '+r.symbol,(r.stale?'旧価格 ':'')+yen(r.curr_jpy)+' · '+pct(r.change_pct)+' · '+(r.curr_date||'日付不明'));}
+ if(!rows.length)holdings.append(el('p','保有銘柄データ未取得'));
+ const fx=data?.direct_usd_per_yen_jpy;set('fx',ok&&finite(fx)?'ドル円1円変動あたり '+yen(fx):'未確認');
+ const brief=$('brief');brief.replaceChildren();
+ if(ok){brief.append(el('p','公開投資資産は'+yen(total)+'です。'));if(finite(day?.change_jpy))brief.append(el('p','前日比（概算拠出調整後）は'+sign(day.change_jpy)+'。'));const top=[...rows].filter(r=>finite(r.change_pct)&&!r.stale&&!r.missing).sort((a,b)=>Math.abs(b.change_pct)-Math.abs(a.change_pct))[0];if(top)brief.append(el('p','現地通貨建て価格の絶対変動率が最大の保有商品：'+top.name+' '+pct(top.change_pct)+'（資産寄与額とは異なります）。'));}else brief.append(el('p','正常な公開データが未取得のため分析を保留します。'));
+ postText=ok&&finite(day?.change_jpy)?'公開投資資産：'+yen(total)+'\n前日比：'+sign(day.change_jpy)+'（'+pct(day.change_pct)+'）\n基準：'+(data.date||'未確認')+'。数量変化による推定拠出を除いた概算。\n※公表データからの概算\n※記録・情報共有目的であり投資助言ではありません':'';
+ aiText=ok?'次の公開データを分析してください。取得できない数値は推測せず、事実と仮定を分け、売買推奨はしないでください。\n'+JSON.stringify({date:data.date,total_jpy:total,comparisons:data.comparisons,holdings:rows}):'';
+ $('aiManual').value=aiText;$('aiFallback').hidden=true;$('aiFallback').open=false;
+ set('post',postText||'確認できる前日比データがないため投稿案を生成しません。');$('copyPost').disabled=!postText;$('copyAI').disabled=!aiText;
+ renderChart();updatePlan();
+}
+async function refresh(){const id=++refreshId;try{const r=await fetch('./data/portfolio.json',{cache:'no-store'});if(!r.ok)throw Error('HTTP');const next=await r.json();if(next.schema_version!==1)throw Error('schema');if(id!==refreshId)return;data=next;render();}catch(e){if(id!==refreshId)return;data=null;render();set('status','取得失敗・要確認');}}
+for(const b of document.querySelectorAll('nav button'))b.addEventListener('click',()=>{for(const s of document.querySelectorAll('main>section'))s.hidden=s.id!==b.dataset.tab;for(const n of document.querySelectorAll('nav button'))n.removeAttribute('aria-current');b.setAttribute('aria-current','page');window.scrollTo(0,0);});
+for(const id of [...ids,'verified'])$(id).addEventListener('input',()=>{if(id.startsWith('asset'))$('verified').checked=false;updatePlan();});
+$('applyCapacity').addEventListener('click',()=>{const cap=investmentCapacity(parseAmount($('net').value),parseAmount($('expenses').value));if(cap!==null&&cap>=0){$('annual').value=String(cap);updatePlan();}});
+const storageKey='asset-log-pro:private:encrypted:v1';
+const encode=v=>btoa(String.fromCharCode(...v)),decode=v=>Uint8Array.from(atob(v),x=>x.charCodeAt(0));
+async function derive(pass,salt){const material=await crypto.subtle.importKey('raw',new TextEncoder().encode(pass),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:600000},material,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);}
+function resetPrivate(){for(const id of ids)$(id).value=id==='annual'?'0':id==='rate'?'5':id==='base'?'public':'';$('verified').checked=false;$('passphrase').value='';updatePlan();}
+async function withPass(fn){const p=$('passphrase').value;$('passphrase').value='';if(p.length<12){set('storageStatus','12文字以上のパスフレーズを入力してください。');return;}if(!globalThis.crypto?.subtle){set('storageStatus','暗号化にはHTTPSまたはlocalhostが必要です。');return;}for(const id of ['save','unlock','lock','clear'])$(id).disabled=true;try{await fn(p);}catch(e){set('storageStatus','保存または復元に失敗しました。パスフレーズ・保存領域を確認してください。');}finally{for(const id of ['save','unlock','lock','clear'])$(id).disabled=false;}}
+$('save').addEventListener('click',()=>withPass(async p=>{if(localStorage.getItem(storageKey)&&!confirm('保存済みの暗号化データを上書きしますか？'))return;const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),key=await derive(p,salt);const content=new TextEncoder().encode(JSON.stringify({fields:Object.fromEntries(ids.map(id=>[id,$(id).value])),verified:$('verified').checked}));const encrypted=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,content));localStorage.setItem(storageKey,JSON.stringify({v:1,salt:encode(salt),iv:encode(iv),data:encode(encrypted)}));set('storageStatus','暗号化してこの端末に保存しました。');}));
+$('unlock').addEventListener('click',()=>withPass(async p=>{const saved=JSON.parse(localStorage.getItem(storageKey)||'null');if(!saved){set('storageStatus','保存データがありません。');return;}if(saved.v!==1)throw Error('version');const salt=decode(saved.salt),iv=decode(saved.iv);if(salt.length!==16||iv.length!==12)throw Error('format');const key=await derive(p,salt);const bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv},key,decode(saved.data));const plain=JSON.parse(new TextDecoder().decode(bytes));if(!plain.fields)throw Error('format');resetPrivate();for(const id of ids)if(typeof plain.fields[id]==='string')$(id).value=plain.fields[id];$('verified').checked=plain.verified===true;updatePlan();set('storageStatus','復元しました。');}));
+$('lock').addEventListener('click',()=>{resetPrivate();set('storageStatus','画面内の入力を消去しました。暗号化保存データは残っています。');});
+$('clear').addEventListener('click',()=>{if(!confirm('端末内の保存データと入力を消去しますか？'))return;try{localStorage.removeItem(storageKey);resetPrivate();set('storageStatus','消去しました。');}catch(e){set('storageStatus','保存データの消去に失敗しました。');}});
+async function copy(text,isAI=false){if(!text)return;try{await navigator.clipboard.writeText(text);set('copyStatus','コピーしました。');}catch(e){if(isAI){$('aiFallback').hidden=false;$('aiFallback').open=true;$('aiManual').focus();$('aiManual').select();}set('copyStatus','コピーできませんでした。文章を選択してコピーしてください。');}}
+$('copyPost').addEventListener('click',()=>copy(postText));$('copyAI').addEventListener('click',()=>copy(aiText,true));$('refresh').addEventListener('click',refresh);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refresh();});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+updatePlan();refresh();
