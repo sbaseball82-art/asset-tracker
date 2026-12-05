@@ -24,7 +24,8 @@ FIXTURE = {
                             "gross_change_jpy": 100_000, "cash_flow_jpy": 0},
                     "week": None, "month": None, "ytd": None},
     "holdings": [{"category": "etf", "symbol": "TEST", "name": "検証専用の長い日本語ファンド名・米国株式投資信託",
-                  "curr_jpy": 30_000_000, "change_pct": 0.33, "curr_date": "2026-12-04", "stale": False, "missing": False}],
+                  "curr_jpy": 20_000_000, "change_pct": 0.33, "curr_date": "2026-12-04", "stale": False, "missing": False},
+                 {"category":"fund","symbol":"04311181","name":"iFreeNEXT FANG+","curr_jpy":10_000_000,"change_pct":0.1,"curr_date":"2026-12-04","stale":False,"missing":False}],
     "history": [{"date": "2026-12-03", "total_jpy": 29_000_000, "complete": True, "stale": False},
                 {"date": "2026-12-04", "total_jpy": 29_900_000, "complete": True, "stale": False},
                 {"date": "2026-12-05", "total_jpy": 30_000_000, "complete": True, "stale": False}],
@@ -73,6 +74,8 @@ def run(browser_type, name, device, url, out, source, full=False):
     expect(page.locator("#day")).to_contain_text("+100,000円")
     assert page.locator("#chart line").count() == 5
     expect(page.locator("#allocationChart .viz-donut")).to_be_visible()
+    expect(page.locator("#allocationChart .viz-legend")).to_contain_text("FANG+")
+    expect(page.locator("#allocationChart .viz-legend")).not_to_contain_text("04311181")
     assert page.locator("#goals .viz-ring").count()==3
     expect(page.locator("#goals .viz-ring svg").first).to_have_attribute("aria-label","1億円：30.0%")
     assert page.locator("#homeIncomeGoals .viz-ring").count()==3
@@ -88,6 +91,8 @@ def run(browser_type, name, device, url, out, source, full=False):
         expect(page.locator("#dividendDetailCard")).to_be_visible()
         expect(page.locator("#dividendSummary")).to_contain_text("権利落ち月別")
         expect(page.locator("#dividendSummary .viz-donut")).to_be_visible()
+        expect(page.locator("#holdings")).to_contain_text("FANG+")
+        expect(page.locator("#holdings")).not_to_contain_text("04311181")
         expect(page.locator("#dividendSummary svg[aria-label=\"権利落ち月別の配当参考額\"]")).to_be_visible()
         check_page(page, "analysis")
         expect(page.locator("#snapshotBridge")).to_contain_text("+100,000円")
