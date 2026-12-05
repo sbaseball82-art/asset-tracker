@@ -31,7 +31,7 @@ FIXTURE = {
     "direct_usd_per_yen_jpy": 150_000,
     "dividends": {"status":"partial","as_of":"2026-12-05","period_start":"2025-12-06",
        "covered_count":1,"holding_count":2,"coverage_pct":75,"covered_annual_jpy":3000,"annual_jpy":None,
-       "rows":[{"symbol":"TEST","yield_pct":2,"annual_jpy":3000}],"excluded":[{"symbol":"FUND","reason":"未取得"}]},
+       "rows":[{"symbol":"TEST","yield_pct":2,"annual_jpy":3000,"event_count":1,"latest_ex_date":"2026-06-01"}],"monthly":[{"month":"2026-06","covered_jpy":3000}],"excluded":[{"symbol":"FUND","reason":"未取得"}]},
     "attribution": {"status":"complete","covered_count":1,"holding_count":1,"coverage_pct":100,
         "snapshot":{"base_date":"2026-12-04","date":"2026-12-05","gross_change_jpy":100000,"estimated_flow_jpy":0,"market_change_jpy":100000},
         "groups":[{"base_date":"2026-12-03","date":"2026-12-04","price_jpy":-200000,"fx_jpy":350000,"nav_jpy":0,"rounding_jpy":0,"change_jpy":150000,
@@ -72,10 +72,17 @@ def run(browser_type, name, device, url, out, source, full=False):
     expect(page.locator("#total")).to_have_text("30,000,000円")
     expect(page.locator("#day")).to_contain_text("+100,000円")
     assert page.locator("#chart line").count() == 5
+    expect(page.locator("#dividendHome")).to_contain_text("3,000円")
+    expect(page.locator("#dividendHome")).to_contain_text("一部のみ取得")
     for tab in ["home", "analysis", "plan", "studio", "settings"]:
         check_page(page, tab)
         page.screenshot(path=str(out / f"{name}-{tab}.png"), full_page=True)
     if full:
+        check_page(page,"home")
+        page.locator("#openDividends").tap()
+        expect(page.locator("#analysis")).to_be_visible()
+        expect(page.locator("#dividendDetailCard")).to_be_visible()
+        expect(page.locator("#dividendSummary")).to_contain_text("権利落ち月別")
         check_page(page, "analysis")
         expect(page.locator("#snapshotBridge")).to_contain_text("+100,000円")
         expect(page.locator("#quoteAttribution")).to_contain_text("+150,000円")
@@ -190,6 +197,12 @@ def run(browser_type, name, device, url, out, source, full=False):
         assert json.loads(page.evaluate("(key)=>localStorage.getItem(key)", KEY))==json.loads(encrypted)
         page.locator("#clear").tap()
         assert page.evaluate("(key)=>localStorage.getItem(key)", KEY) is None
+        # Valid snapshot, but no usable dividend rows: preserve diagnostics.
+        source.write_text(json.dumps({**FIXTURE,"dividends":{"status":"unavailable","rows":[],"excluded":[{"symbol":"TEST","reason":"期間欠損"}]}},ensure_ascii=False),encoding="utf-8")
+        page.locator("#refresh").tap()
+        check_page(page,"analysis")
+        expect(page.locator("#dividendSummary")).to_contain_text("期間欠損")
+        expect(page.locator("#dividendSummary")).to_contain_text("未算出")
         # Serve changed JSON through actual HTTP rather than route interception:
         # service workers can bypass page.route in browser automation.
         for patch, quality in [
