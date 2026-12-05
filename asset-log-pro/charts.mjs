@@ -43,14 +43,14 @@ export function ring(box,value,target,label,format){
  chart.append(svg('text',{x:50,y:55,fill:'#eef3fb','font-size':13,'font-weight':700,'text-anchor':'middle'},ringProgress(value,target)));
  wrap.append(chart,txt('strong',label),txt('small',format));box.append(wrap);
 }
-export function linePlot(box,points,{label,step=null,zero=false,marks=[]}={}){
+export function linePlot(box,points,{label,step=null,zero=false,marks=[],formatValue=money,formatTick=null}={}){
  const valid=points.filter(p=>finite(p.x)&&finite(p.y));if(!valid.length)return false;
  const minX=Math.min(...valid.map(p=>p.x)),maxX=Math.max(...valid.map(p=>p.x)),lo=zero?Math.min(0,...valid.map(p=>p.y)):Math.min(...valid.map(p=>p.y)),hi=Math.max(...valid.map(p=>p.y));
  const w=320,h=170,l=52,r=307,t=12,b=138,span=hi-lo||1;
- const px=x=>l+(x-minX)/(maxX-minX||1)*(r-l),py=y=>b-(y-lo)/span*(b-t);
+ const px=x=>l+(x-minX)/(maxX-minX||1)*(r-l),py=y=>hi===lo?(t+b)/2:b-(y-lo)/span*(b-t);
  const chart=frame(label,w,h),short=v=>Math.abs(v)>=10000?(v/10000).toLocaleString('ja-JP',{maximumFractionDigits:1})+'万':Math.round(v).toLocaleString('ja-JP');
- for(let i=0;i<4;i++){const y=b-i*(b-t)/3;chart.append(svg('line',{x1:l,x2:r,y1:y,y2:y,stroke:'#26374d'}),svg('text',{x:l-5,y:y+3,'text-anchor':'end',fill:'#a4b4c9','font-size':9},short(lo+span*i/3)));}
- for(const seg of seriesSegments(points,step)){if(seg.length>1)chart.append(svg('path',{d:seg.map((p,i)=>(i?'L':'M')+px(p.x)+' '+py(p.y)).join(' '),fill:'none',stroke:'#51d1d0','stroke-width':2.5,'stroke-linecap':'round','stroke-linejoin':'round'}));for(const p of seg){const dot=svg('circle',{cx:px(p.x),cy:py(p.y),r:seg.length===1?3:1.8,fill:'#51d1d0'});dot.append(svg('title',{},p.label+' '+money(p.y)));chart.append(dot);}}
+ for(let i=0;i<4;i++){const y=b-i*(b-t)/3;chart.append(svg('line',{x1:l,x2:r,y1:y,y2:y,stroke:'#26374d'}),svg('text',{x:l-5,y:y+3,'text-anchor':'end',fill:'#a4b4c9','font-size':9},(formatTick||short)(hi===lo?lo:lo+span*i/3)));}
+ for(const seg of seriesSegments(points,step)){if(seg.length>1)chart.append(svg('path',{d:seg.map((p,i)=>(i?'L':'M')+px(p.x)+' '+py(p.y)).join(' '),fill:'none',stroke:'#51d1d0','stroke-width':2.5,'stroke-linecap':'round','stroke-linejoin':'round'}));for(const p of seg){const dot=svg('circle',{cx:px(p.x),cy:py(p.y),r:seg.length===1?3:1.8,fill:'#51d1d0'});dot.append(svg('title',{},p.label+' '+formatValue(p.y)));chart.append(dot);}}
  const selected=marks.length?marks:valid.length===1?[valid[0]]:[valid[0],valid.at(-1)];
  selected.forEach((p,i)=>{if(p.x<minX||p.x>maxX)return;chart.append(svg('text',{x:px(p.x),y:157,'text-anchor':i===0?'start':i===selected.length-1?'end':'middle',fill:'#a4b4c9','font-size':10},p.label));});
  box.append(chart);return true;
