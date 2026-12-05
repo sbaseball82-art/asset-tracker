@@ -99,7 +99,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Check issuer source shape and HDV disclosed holdings date
+      - name: Check permission-gated issuer source diagnostics (no network by default)
         run: |
           python scripts/build_asset_log_pro.py --out "$RUNNER_TEMP/probe-public"
           PRICE_DATE=$(python -c 'import json,sys; d=json.load(open(sys.argv[1])); print(next(r["curr_date"] for r in d["holdings"] if r["symbol"]=="HDV"))' "$RUNNER_TEMP/probe-public/data/portfolio.json")
