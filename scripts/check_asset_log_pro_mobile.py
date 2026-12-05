@@ -82,6 +82,8 @@ def run(browser_type, name, device, url, out, source, full=False):
     page.goto(url)
     expect(page.locator("#total")).to_have_text("30,000,000円")
     expect(page.locator("#day")).to_contain_text("+100,000円")
+    expect(page.locator("#asof")).to_contain_text("資産記録日 2026-12-05")
+    expect(page.locator("#homeComparisons")).to_contain_text("未確認")
     assert page.locator("#chart line").count() == 5
     expect(page.locator("#historyStats")).to_contain_text("+1,000,000円")
     page.locator("[data-history-days=\"7\"]").tap()
