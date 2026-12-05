@@ -83,12 +83,24 @@ def run(browser_type, name, device, url, out, source, full=False):
     expect(page.locator("#total")).to_have_text("30,000,000円")
     expect(page.locator("#day")).to_contain_text("+100,000円")
     assert page.locator("#chart line").count() == 5
+    expect(page.locator("#historyStats")).to_contain_text("+1,000,000円")
+    page.locator("[data-history-days=\"7\"]").tap()
+    expect(page.locator("[data-history-days=\"7\"]")).to_have_attribute("aria-pressed","true")
+    expect(page.locator("#chartCaption")).to_contain_text("3件の記録")
+    page.locator("[data-history-days=\"all\"]").tap()
+    expect(page.locator("[data-history-days=\"all\"]")).to_have_attribute("aria-pressed","true")
+    page.locator("[data-history-days=\"90\"]").tap()
     expect(page.locator("#allocationChart .viz-donut")).to_be_visible()
     expect(page.locator("#allocationChart .viz-legend")).to_contain_text("FANG+")
     expect(page.locator("#allocationChart .viz-legend")).not_to_contain_text("04311181")
     expect(page.locator("#allocationChart .viz-legend")).to_contain_text("NASDAQ100")
     expect(page.locator("#allocationChart .viz-legend")).to_contain_text("16.7%")
     expect(page.locator("#allocationChart .viz-legend")).not_to_contain_text("その他")
+    assert page.locator("#allocationChart .viz-legend-row").count()==10
+    page.locator("[data-allocation-mode=\"individual\"]").tap()
+    assert page.locator("#allocationChart .viz-legend-row").count()==12
+    expect(page.locator("#allocationChart .viz-legend")).to_contain_text("QQQ")
+    page.locator("[data-allocation-mode=\"grouped\"]").tap()
     assert page.locator("#allocationChart .viz-legend-row").count()==10
     expect(page.locator("#allocationChart .viz-legend")).to_contain_text("DRAM")
     expect(page.locator("#allocationChart .viz-legend")).to_contain_text("0.02%")
