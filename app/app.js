@@ -35,6 +35,27 @@ function renderChart(){
  for(let i=1;i<h.length;i++){if(dates[i]-dates[i-1]!==86400000)continue;const xy=j=>[(dates[j]-dates[0])/duration*310+5,90-(vs[j]-lo)/span*80];const [x1,y1]=xy(i-1),[x2,y2]=xy(i);box.append(svg('line',{x1,y1,x2,y2,stroke:'#51d1d0','stroke-width':2.5}));}
  set('chartCaption',h[0].date+' ～ '+h.at(-1).date+' ／ 最小 '+yen(lo)+'・最大 '+yen(hi)+'（欠損日は線を接続しません）');
 }
+function renderAttribution(ok){
+ const snap=$('snapshotBridge'),quotes=$('quoteAttribution');snap.replaceChildren();quotes.replaceChildren();
+ const a=ok?data?.attribution:null,s=a?.snapshot;
+ snap.append(el('h3','資産記録ベース'));
+ if(s){snap.append(el('p',s.base_date+' → '+s.date));line(snap,'総評価額の増減',sign(s.gross_change_jpy));line(snap,'数量変化による概算拠出',sign(s.estimated_flow_jpy));line(snap,'概算拠出を除く増減',sign(s.market_change_jpy));}
+ else snap.append(el('p','比較可能な資産記録が不足しています。'));
+ quotes.append(el('h3','株価・為替・基準価額の寄与'));
+ if(!Array.isArray(a?.groups)||!a.groups.length){quotes.append(el('p','検算できる価格データが不足しています。'));return;}
+ const coverage=el('p','検算対象 '+a.covered_count+'/'+a.holding_count+'商品（評価額ベース '+pct(a.coverage_pct)+'）');
+ coverage.className=a.status==='complete'?'muted':'warning';quotes.append(coverage);
+ if(a.status!=='complete')quotes.append(el('p','一部未確認または価格期間が異なります。全体の寄与額ではありません。'));
+ for(const g of a.groups){
+  const block=el('div');block.className='attribution-group';
+  block.append(el('h4',g.base_date+' → '+g.date));
+  for(const [key,label] of [['price_jpy','USD株価（個別株・ETF）'],['fx_jpy','直接USD分の為替'],['nav_jpy','投信基準価額'],['rounding_jpy','丸め差'],['change_jpy','対象商品の合計']])line(block,label,sign(g[key]));
+  const detail=el('details');detail.append(el('summary','銘柄別の寄与（絶対額順）'));
+  for(const r of g.rows||[])line(detail,r.symbol,sign(r.change_jpy));
+  block.append(detail);quotes.append(block);
+ }
+ if(a.excluded?.length){const d=el('details');d.append(el('summary','未算出銘柄と理由'));for(const r of a.excluded)line(d,r.symbol,r.reason);quotes.append(d);}
+}
 function render(){
  const total=current(),ok=total!==null;
  set('total',ok?yen(total):'算出保留');set('status',ok?'公開データを反映':'データ要確認');
@@ -42,13 +63,14 @@ function render(){
  const day=data?.comparisons?.day;set('day',ok&&day?'前日比 '+sign(day.change_jpy)+'（'+pct(day.change_pct)+'）':'前日比 未確認');$('day').className=ok&&finite(day?.change_jpy)?day.change_jpy>=0?'positive':'negative':'muted';
  const goals=$('goals');goals.replaceChildren();for(const target of [1e8,2e8,3e8]){line(goals,target/1e8+'億円',ok?pct(total/target*100):'未確認');if(ok){const p=el('progress');p.max=target;p.value=Math.min(total,target);p.setAttribute('aria-label',target/1e8+'億円への進捗');goals.append(p);}}
  const comps=$('comparisons');comps.replaceChildren();for(const [k,l] of [['day','前日'],['week','先週'],['month','先月'],['ytd','年初来']]){const c=ok?data.comparisons?.[k]:null;line(comps,l,c?sign(c.change_jpy)+' / '+pct(c.change_pct):'未確認');if(c){line(comps,'　総額差 / 概算拠出',sign(c.gross_change_jpy)+' / '+sign(c.cash_flow_jpy));}}
+ renderAttribution(ok);
  const holdings=$('holdings');holdings.replaceChildren();const rows=Array.isArray(data?.holdings)?data.holdings:[];for(const r of [...rows].sort((a,b)=>(b.curr_jpy??-1)-(a.curr_jpy??-1))){line(holdings,r.name+' / '+r.symbol,(r.stale?'旧価格 ':'')+yen(r.curr_jpy)+' · '+pct(r.change_pct)+' · '+(r.curr_date||'日付不明'));}
  if(!rows.length)holdings.append(el('p','保有銘柄データ未取得'));
  const fx=data?.direct_usd_per_yen_jpy;set('fx',ok&&finite(fx)?'ドル円1円変動あたり '+yen(fx):'未確認');
  const brief=$('brief');brief.replaceChildren();
  if(ok){brief.append(el('p','公開投資資産は'+yen(total)+'です。'));if(finite(day?.change_jpy))brief.append(el('p','前日比（概算拠出調整後）は'+sign(day.change_jpy)+'。'));const top=[...rows].filter(r=>finite(r.change_pct)&&!r.stale&&!r.missing).sort((a,b)=>Math.abs(b.change_pct)-Math.abs(a.change_pct))[0];if(top)brief.append(el('p','現地通貨建て価格の絶対変動率が最大の保有商品：'+top.name+' '+pct(top.change_pct)+'（資産寄与額とは異なります）。'));}else brief.append(el('p','正常な公開データが未取得のため分析を保留します。'));
  postText=ok&&finite(day?.change_jpy)?'公開投資資産：'+yen(total)+'\n前日比：'+sign(day.change_jpy)+'（'+pct(day.change_pct)+'）\n基準：'+(data.date||'未確認')+'。数量変化による推定拠出を除いた概算。\n※公表データからの概算\n※記録・情報共有目的であり投資助言ではありません':'';
- aiText=ok?'次の公開データを分析してください。取得できない数値は推測せず、事実と仮定を分け、売買推奨はしないでください。\n'+JSON.stringify({date:data.date,total_jpy:total,comparisons:data.comparisons,holdings:rows}):'';
+ aiText=ok?'次の公開データを分析してください。取得できない数値は推測せず、事実と仮定を分け、売買推奨はしないでください。\n'+JSON.stringify({date:data.date,total_jpy:total,comparisons:data.comparisons,holdings:rows,attribution:data.attribution??null}):'';
  $('aiManual').value=aiText;$('aiFallback').hidden=true;$('aiFallback').open=false;
  set('post',postText||'確認できる前日比データがないため投稿案を生成しません。');$('copyPost').disabled=!postText;$('copyAI').disabled=!aiText;
  renderChart();updatePlan();
