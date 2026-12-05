@@ -1,7 +1,7 @@
 import {groupedValues,donut,ring,linePlot,monthlyBars,allocationPercent} from './charts.mjs';
 import {emptyIncome,validateIncome,summarizeIncome,dividendScenario} from './income.mjs';
 import {MAX_BACKUP_BYTES,parseEnvelope,seal,unseal} from './private-storage.mjs';
-import {finite,validAmount,parseAmount,registeredTotal,investmentCapacity,project,hitYear,instrumentLabel,allocationGroups,historyWindow,historyStats,balanceDrawdown,allocationConcentration} from './model.mjs';
+import {finite,validAmount,parseAmount,registeredTotal,investmentCapacity,project,hitYear,instrumentLabel,allocationGroups,historyWindow,historyStats,balanceDrawdown,allocationConcentration,morningBrief} from './model.mjs';
 const $=id=>document.getElementById(id), yen=v=>finite(v)?Math.round(v).toLocaleString('ja-JP')+'円':'未確認', man=v=>finite(v)?v.toLocaleString('ja-JP',{maximumFractionDigits:2})+'万円':'未確認', sign=v=>finite(v)?(v>0?'+':'')+yen(v):'未確認', pct=v=>finite(v)?v.toFixed(2)+'%':'未確認';
 const set=(id,v)=>{$(id).textContent=v;}, el=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
 function line(parent,label,value){const e=el('div');e.className='line';e.append(el('span',label),el('strong',value));parent.append(e);}
@@ -220,9 +220,23 @@ function render(){
  if(!rows.length)holdings.append(el('p','保有銘柄データ未取得'));
  const fx=data?.direct_usd_per_yen_jpy;set('fx',ok&&finite(fx)?'ドル円1円変動あたり '+yen(fx):'未確認');
  const brief=$('brief');brief.replaceChildren();
- if(ok){brief.append(el('p','公開投資資産は'+yen(total)+'です。'));if(finite(day?.change_jpy))brief.append(el('p','前日比（概算拠出調整後）は'+sign(day.change_jpy)+'。'));const top=[...rows].filter(r=>finite(r.change_pct)&&!r.stale&&!r.missing).sort((a,b)=>Math.abs(b.change_pct)-Math.abs(a.change_pct))[0];if(top)brief.append(el('p','現地通貨建て価格の絶対変動率が最大の保有商品：'+top.name+' '+pct(top.change_pct)+'（資産寄与額とは異なります）。'));}else brief.append(el('p','正常な公開データが未取得のため分析を保留します。'));
+ const report=ok?morningBrief(data):null;
+ if(report){
+  line(brief,'公開投資資産',yen(report.total_jpy));
+  for(const [key,label] of [['day','前日'],['week','週間'],['month','月間']]){
+   const r=report.comparisons[key];line(brief,label+'（概算拠出調整後）',r?sign(r.change_jpy)+' ／ '+pct(r.change_pct):'未確認');
+  }
+  if(report.attribution){const a=report.attribution;brief.append(el('h3','価格・為替の寄与（現在数量固定）'));brief.append(el('small',a.base_date+' → '+a.date+' ／ '+(a.status==='partial'?'一部取得':'全対象')+'。資産増減とは別計算。'));line(brief,'株価',sign(a.price_jpy));line(brief,'直接為替',sign(a.fx_jpy));line(brief,'投信基準価額',sign(a.nav_jpy));}
+  else brief.append(el('p','同じ価格基準日の寄与額は未確認です。'));
+  brief.append(el('h3','資産構成・配当'));
+  line(brief,'上位商品区分の集中度',pct(report.concentration.top_pct));
+  line(brief,'90日内の記録上の下落幅',report.drawdown?pct(report.drawdown.pct):'未確認');
+  line(brief,'直接ドル保有・1円変動感応度',report.direct_usd_per_yen_jpy===null?'未確認':yen(report.direct_usd_per_yen_jpy));
+  const d=report.dividends;line(brief,'過去12カ月配当参考額（税引前）',d?yen(d.covered_annual_jpy):'未確認');
+  if(d)brief.append(el('small','取得 '+d.covered_count+'/'+d.holding_count+'商品 ／ 評価額カバー率 '+pct(d.coverage_pct)+'。未取得はゼロではありません。'));
+ }else brief.append(el('p','正常な公開データが未取得のため分析を保留します。'));
  postText=ok&&finite(day?.change_jpy)?'公開投資資産：'+yen(total)+'\n前日比：'+sign(day.change_jpy)+'（'+pct(day.change_pct)+'）\n基準：'+(data.date||'未確認')+'。数量変化による推定拠出を除いた概算。\n※公表データからの概算\n※記録・情報共有目的であり投資助言ではありません':'';
- aiText=ok?'次の公開データを分析してください。取得できない数値は推測せず、事実と仮定を分け、売買推奨はしないでください。\n'+JSON.stringify({date:data.date,total_jpy:total,comparisons:data.comparisons,holdings:rows,attribution:data.attribution??null,dividends:data.dividends??null}):'';
+ aiText=report?'次の公開データだけを日本語で分析してください。①資産増減（概算拠出調整後）②株価・為替・基準価額の寄与（価格日と資産記録日は別）③商品集中度と入出金込み評価額の下落幅④税引前配当参考額とカバー率⑤未確認事項。取得できない数値は推測せず、売買推奨や個人資産の推定はしないでください。\n'+JSON.stringify(report):'';
  $('aiManual').value=aiText;$('aiFallback').hidden=true;$('aiFallback').open=false;
  set('post',postText||'確認できる前日比データがないため投稿案を生成しません。');$('copyPost').disabled=!postText;$('copyAI').disabled=!aiText;
  renderChart();updatePlan();

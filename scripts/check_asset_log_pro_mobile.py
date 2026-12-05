@@ -84,6 +84,9 @@ def run(browser_type, name, device, url, out, source, full=False):
     expect(page.locator("#day")).to_contain_text("+100,000円")
     expect(page.locator("#asof")).to_contain_text("資産記録日 2026-12-05")
     expect(page.locator("#homeComparisons")).to_contain_text("未確認")
+    expect(page.locator("#brief")).to_contain_text("30,000,000円")
+    expect(page.locator("#brief")).to_contain_text("概算拠出調整後")
+    expect(page.locator("#brief")).to_contain_text("上位商品区分の集中度")
     assert page.locator("#chart line").count() == 5
     expect(page.locator("#historyStats")).to_contain_text("+1,000,000円")
     page.locator("[data-history-days=\"7\"]").tap()
@@ -197,6 +200,7 @@ def run(browser_type, name, device, url, out, source, full=False):
         expect(page.locator("#aiManual")).to_be_visible()
         text = page.locator("#aiManual").input_value()
         assert "30000000" in text and "2345.67" not in text and "passphrase" not in text
+        assert "concentration" in text and "売買推奨" in text
         check_page(page, "settings")
         page.locator("#passphrase").fill(PASS)
         page.locator("#save").tap()
