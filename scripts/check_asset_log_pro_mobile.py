@@ -130,6 +130,13 @@ def run(browser_type, name, device, url, out, source, full=False):
         encrypted = page.evaluate("(key)=>localStorage.getItem(key)", KEY)
         assert encrypted and all(secret not in encrypted for secret in ["2345.67",PASS])
         assert set(json.loads(encrypted)) == {"v","salt","iv","data"}
+        with page.expect_download(timeout=15000) as downloaded:
+            page.locator("#exportBackup").tap()
+        saved_file=downloaded.value
+        assert saved_file.suggested_filename=="asset-log-pro-encrypted-backup.json"
+        backup_bytes=saved_file.path().read_bytes()
+        assert json.loads(backup_bytes)==json.loads(encrypted)
+        assert b"2345.67" not in backup_bytes and PASS.encode() not in backup_bytes
         page.locator("#lock").tap()
         check_page(page, "plan")
         expect(page.locator("#gross")).to_have_value("")
@@ -153,6 +160,35 @@ def run(browser_type, name, device, url, out, source, full=False):
         expect(page.locator("#storageStatus")).to_have_text("復元しました。")
         page.locator("#clear").tap()
         expect(page.locator("#storageStatus")).to_have_text("消去しました。")
+        assert page.evaluate("(key)=>localStorage.getItem(key)", KEY) is None
+        # Restore after local storage deletion, with wrong password and corrupted file first.
+        def choose_backup(content):
+            page.locator("#backupFile").set_input_files({"name":"backup.json","mimeType":"application/json","buffer":content})
+        choose_backup(b'{"salary":"2345.67"}')
+        page.locator("#passphrase").fill(PASS)
+        page.locator("#importBackup").tap()
+        expect(page.locator("#backupStatus")).to_contain_text("失敗")
+        assert page.evaluate("(key)=>localStorage.getItem(key)", KEY) is None
+        choose_backup(backup_bytes)
+        page.locator("#passphrase").fill("incorrect-passphrase-123")
+        page.locator("#importBackup").tap()
+        expect(page.locator("#backupStatus")).to_contain_text("失敗")
+        assert page.evaluate("(key)=>localStorage.getItem(key)", KEY) is None
+        page.locator("#passphrase").fill(PASS)
+        page.locator("#importBackup").tap()
+        expect(page.locator("#backupStatus")).to_contain_text("バックアップから復元しました")
+        assert json.loads(page.evaluate("(key)=>localStorage.getItem(key)", KEY))==json.loads(encrypted)
+        check_page(page,"plan")
+        expect(page.locator("#gross")).to_have_value("2345.67")
+        expect(page.locator("#verified")).not_to_be_checked()
+        check_page(page,"settings")
+        # A failed import must preserve the existing record.
+        choose_backup(b'{}')
+        page.locator("#passphrase").fill(PASS)
+        page.locator("#importBackup").tap()
+        expect(page.locator("#backupStatus")).to_contain_text("失敗")
+        assert json.loads(page.evaluate("(key)=>localStorage.getItem(key)", KEY))==json.loads(encrypted)
+        page.locator("#clear").tap()
         assert page.evaluate("(key)=>localStorage.getItem(key)", KEY) is None
         # Serve changed JSON through actual HTTP rather than route interception:
         # service workers can bypass page.route in browser automation.
