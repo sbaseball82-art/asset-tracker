@@ -1,0 +1,38 @@
+name: ASSET LOG PRO preview
+on:
+  pull_request:
+    paths:
+      - 'app/**'
+      - 'scripts/build_asset_log_pro.py'
+      - 'tests/*asset_log_pro*'
+      - '.github/workflows/asset_log_pro_preview.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test public export
+        run: python -m unittest discover -s tests -p test_asset_log_pro_export.py
+      - name: Test calculations and syntax
+        run: |
+          node --test tests/asset_log_pro_model.test.mjs
+          node --input-type=module --check < app/app.js
+          node --check app/sw.js
+      - name: Build public-only preview
+        run: python scripts/build_asset_log_pro.py --out "${{ runner.temp }}/asset-log-pro-preview"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: asset-log-pro-preview
+          path: ${{ runner.temp }}/asset-log-pro-preview/
+          include-hidden-files: true
+          retention-days: 7
