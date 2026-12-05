@@ -10,12 +10,13 @@ import argparse
 import json
 from pathlib import Path
 import sys
-from datetime import timedelta
+from datetime import timedelta, datetime, timezone
 from zoneinfo import ZoneInfo
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 from src.portfolio_dividends import iso, year_start, number
 from src.portfolio_analysis import USD_LISTED_PRODUCTS
+from src.official_dividends import merge_verified_snapshot
 
 
 def checked_events(dates, closes, dividends, splits, expected):
@@ -31,6 +32,12 @@ def checked_events(dates, closes, dividends, splits, expected):
     return events or None
 
 
+def completed_sessions(schedule, stamp):
+    if stamp.tzinfo is None:
+        raise ValueError("timezone required")
+    return [idx.date() for idx,row in schedule.iterrows() if row["market_close"].to_pydatetime()<=stamp]
+
+
 def collect(portfolio):
     import yfinance as yf
     import pandas_market_calendars as mcal
@@ -39,7 +46,8 @@ def collect(portfolio):
         raise ValueError("verified portfolio date required")
     start=year_start(end)
     result={"schema_version":1,"is_sample":False,"as_of":end.isoformat(),"instruments":{}}
-    expected=[x.date() for x in mcal.get_calendar("NYSE").valid_days(start_date=start.isoformat(),end_date=end.isoformat())]
+    stamp=datetime.fromisoformat(portfolio["updated_at"].replace("Z","+00:00"))
+    expected=completed_sessions(mcal.get_calendar("NYSE").schedule(start_date=start.isoformat(),end_date=end.isoformat()),stamp)
     if not expected:
         raise ValueError("market calendar unavailable")
     for kind in ("stocks","etf"):
@@ -50,7 +58,7 @@ def collect(portfolio):
                 if row.get("stale") is not False or row.get("missing") or row.get("corporate_action_review") or iso(row.get("curr_date"))!=expected[-1]:
                     continue
                 frame=yf.Ticker(symbol).history(start=start.isoformat(),
-                    end=(end+timedelta(days=1)).isoformat(),auto_adjust=False,actions=True,raise_errors=True)
+                    end=(expected[-1]+timedelta(days=1)).isoformat(),auto_adjust=False,actions=True,raise_errors=True)
                 if frame.empty or not {"Close","Dividends","Stock Splits"}<=set(frame.columns):
                     continue
                 if frame.index.tz is None:
@@ -67,7 +75,7 @@ def collect(portfolio):
             except Exception:
                 # No zero fallback and no raw response/credential logs.
                 print(f"未取得: {symbol}",file=sys.stderr)
-    return result
+    return merge_verified_snapshot(result)
 
 
 def main():
