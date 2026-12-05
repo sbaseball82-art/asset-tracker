@@ -67,6 +67,13 @@ def validate(d, now, previous=None):
     for c in d["comparisons"].values():
         if c is not None:
             leaf(c,"base_date base_jpy change_jpy change_pct gross_change_jpy cash_flow_jpy")
+            require(day(c["base_date"])<asof and nonnegative(c["base_jpy"]),"invalid comparison base")
+            reconcile(total-c["base_jpy"],c["gross_change_jpy"],0)
+            reconcile(c["gross_change_jpy"]-c["cash_flow_jpy"],c["change_jpy"],0)
+            if c["base_jpy"]:
+                reconcile(c["change_pct"],c["change_jpy"]/c["base_jpy"]*100,0.005000001)
+            else:
+                require(c["change_pct"] is None,"zero comparison base")
     rows(d["history"],"date total_jpy complete stale")
     require(len(d["history"])<=400,"history limit exceeded")
     seen=set()
@@ -83,6 +90,8 @@ def validate(d, now, previous=None):
     for g in a["groups"]:
         shape(g,"base_date date rows "+nums)
         rows(g["rows"],"category symbol base_date date "+nums)
+        for r in [g,*g["rows"]]:
+            reconcile(sum(r[k] for k in ("price_jpy","fx_jpy","nav_jpy","rounding_jpy")),r["change_jpy"],0)
         for key in nums.split():
             reconcile(sum(r[key] for r in g["rows"]),g[key])
     rows(a["excluded"],"symbol reason")
@@ -107,6 +116,12 @@ def validate(d, now, previous=None):
         require(0<=(asof-day(div["as_of"])).days<=4 and day(div["period_start"])<=day(div["as_of"]),"invalid dividend period")
         reconcile(sum(r["annual_jpy"] for r in div["rows"]),div["covered_annual_jpy"],0)
         require(all(nonnegative(r["covered_jpy"]) for r in div["monthly"]),"invalid monthly dividend")
+        month=day(div["period_start"]).replace(day=1)
+        expected=[]
+        while month<=day(div["as_of"]):
+            expected.append(month.strftime("%Y-%m"))
+            month=(month.replace(day=28)+timedelta(days=4)).replace(day=1)
+        require([r["month"] for r in div["monthly"]]==expected,"invalid dividend month sequence")
         reconcile(sum(r["covered_jpy"] for r in div["monthly"]),div["covered_annual_jpy"],0)
         reconcile(sum(held[s]["curr_jpy"] for s in covered)/total*100,div["coverage_pct"],0.011)
         if div["status"]=="complete":
