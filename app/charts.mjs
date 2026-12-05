@@ -65,10 +65,12 @@ export function monthlyBars(box,rows,label){
 
 
 // Public-only share graphic. Draw directly to a local canvas; no network or fonts API.
-export function postGraphic(canvas,report){
+export function postGraphic(canvas,report,layout='wide'){
+ if(!['wide','square'].includes(layout))return null;
+ const square=layout==='square';
  if(!report||typeof report.date!=='string'||!Number.isFinite(report.total_jpy)||report.total_jpy<=0)return null;
  const ctx=canvas.getContext('2d');if(!ctx)return null;
- canvas.width=1200;canvas.height=675;
+ canvas.width=square?1080:1200;canvas.height=square?1080:675;
  const bg='#0b1220',panel='#17283e',muted='#a4b4c9',white='#eef3fb',teal='#65d8c8',red='#f296a2',gold='#e0b45c';
  const money=v=>Number.isFinite(v)?Math.round(v).toLocaleString('ja-JP')+'円':'未確認';
  const signed=v=>Number.isFinite(v)?(v>0?'+':'')+money(v):'未確認';
@@ -79,7 +81,7 @@ export function postGraphic(canvas,report){
   while(ctx.measureText(s).width>max&&size>15){size--;ctx.font=weight+' '+size+'px system-ui, sans-serif';}
   ctx.fillText(s,x,y,max);
  };
- ctx.fillStyle=bg;ctx.fillRect(0,0,1200,675);
+ ctx.fillStyle=bg;ctx.fillRect(0,0,canvas.width,canvas.height);
  text('ASSET LOG PRO',44,49,800,27,gold,700);
  text('公開投資資産レポート  /  '+report.date,44,89,1100,25,muted);
  text(money(report.total_jpy),44,169,1112,64,white,700);
@@ -91,13 +93,14 @@ export function postGraphic(canvas,report){
  ['上位3区分の集中度',percent(report.concentration?.top_pct),null,'商品区分・内部構成ではない'],
  ['90日内の観測下落幅',percent(report.drawdown?.pct),report.drawdown?.pct,'入出金込みの評価額']];
  cards.forEach(([label,value,n,caption],i)=>{
-  const x=44+(i%3)*376,y=201+Math.floor(i/3)*169;
-  ctx.fillStyle=panel;ctx.fillRect(x,y,360,153);
-  text(label,x+18,y+33,324,22,muted);
-  text(value,x+18,y+87,324,37,Number.isFinite(n)?n<0?red:n>0?teal:white:i===3?gold:white,700);
-  text(caption,x+18,y+124,324,20,muted);
+  const x=44+(i%(square?2:3))*(square?504:376),y=201+Math.floor(i/(square?2:3))*(square?225:169);
+  const w=square?488:360;
+  ctx.fillStyle=panel;ctx.fillRect(x,y,w,square?209:153);
+  text(label,x+18,y+33,w-36,22,muted);
+  text(value,x+18,y+87,w-36,37,Number.isFinite(n)?n<0?red:n>0?teal:white:i===3?gold:white,700);
+  text(caption,x+18,y+124,w-36,20,muted);
  });
- text('増減：概算拠出調整後。配当基準日：'+(d?.as_of||'未確認')+' ／ 過去12カ月×現在数量、実入金ではない。',44,589,1112,23,muted,400);
- text('記録・情報共有目的。投資助言ではありません。個人の非公開資産は含めません。',44,631,1112,22,muted,400);
+ text('増減：概算拠出調整後。配当基準日：'+(d?.as_of||'未確認')+' ／ 過去12カ月×現在数量、実入金ではない。',44,square?929:589,canvas.width-88,23,muted,400);
+ text('記録・情報共有目的。投資助言ではありません。個人の非公開資産は含めません。',44,square?979:631,canvas.width-88,22,muted,400);
  return canvas.toDataURL('image/png');
 }
