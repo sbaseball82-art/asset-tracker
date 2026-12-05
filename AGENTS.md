@@ -17,7 +17,7 @@ From repo root (install declared dependencies in the test environment):
 ```sh
 python -m pytest tests/ -q
 python -m unittest discover -s tests -p 'test_asset_log_pro_*.py'
-node --test tests/asset_log_pro_model.test.mjs
+node --test tests/asset_log_pro_*.test.mjs
 node --input-type=module --check < app/app.js
 node --check app/sw.js
 ```
@@ -32,6 +32,11 @@ Use the existing preview workflow (Ubuntu 24.04, Playwright WebKit and Chromium)
 - Flag any plausible financial misstatement caused by mixed as-of dates, unverified holdings, double counting, missing values disguised as zero, or non-reconciling sums.
 - Flag any private data or secrets escaping the device boundary, including clipboard exports, logs, URLs, source maps, storage and build artifacts.
 - Flag any regression to the existing pipelines, iPhone touch/layout, error recovery, or release safeguards; demand regression tests for changed behavior.
+
+## Efficient agent workflow
+- Start from one issue, inspect only relevant paths and changed files, reuse pure helpers and fixtures. Use a focused new session for each independent task; record durable decisions in the issue or specification instead of replaying long chats.
+- Prefer ordinary deterministic scripts and CI for arithmetic, schema validation, and tests. Reserve stronger reasoning for architecture, privacy, financial correctness and release risks. Batch related edits and request independent Codex review after local checks, then re-review only changed code if needed.
+- Independent agents may work on non-overlapping files in separate branches. One integration owner verifies exact commit, CI, review findings and public-only diff before deployment. Never auto-merge or spend paid credits without owner authorization; the application itself must not depend on ChatGPT/Codex availability.
 
 ## Next work
 See the linked development issue(s) and PR #26. Treat CI success as a gate, not proof of real-device readiness. Keep each PR focused; review Codex's proposed diff before merging. Report unavailable capabilities and pending tests honestly.
