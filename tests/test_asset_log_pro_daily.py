@@ -1,4 +1,6 @@
 import copy
+import json
+from pathlib import Path
 import unittest
 from datetime import datetime, timezone
 from scripts.build_asset_log_pro import export_portfolio
@@ -27,6 +29,41 @@ class DailyGateTest(unittest.TestCase):
                        lambda d:d["holdings"][0].update(stale=True)]:
             d=fixture();change(d)
             with self.assertRaises(ValueError):validate(d,NOW)
+    def test_real_source_contract(self):
+        source=json.loads((Path(__file__).resolve().parents[1]/"portfolio.json").read_text(encoding="utf-8"))
+        if source.get("complete") is not True or source.get("status")!="ok":
+            self.skipTest("checked-in snapshot not healthy")
+        d=export_portfolio(source)
+        self.assertEqual(validate(d,datetime.fromisoformat(d["updated_at"]))["holdings"],len(d["holdings"]))
+    def test_legacy_flags_only_normalized_when_absent_and_healthy(self):
+        s={"date":"2026-12-05","updated_at":"2026-12-05T12:00:00+09:00","total_jpy":100,"complete":True,"status":"ok","fund":{"F":{"name":"Fund","curr_jpy":100,"curr_date":"2026-12-04"}}}
+        self.assertEqual(validate(export_portfolio(s),NOW)["holdings"],1)
+        s["fund"]["F"]["stale"]=None
+        with self.assertRaises(ValueError):validate(export_portfolio(s),NOW)
+    def test_comparison_reconciliation(self):
+        d=fixture()
+        d["comparisons"]["week"]={"base_date":"2026-11-28","base_jpy":80,"gross_change_jpy":20,"cash_flow_jpy":5,"change_jpy":15,"change_pct":18.75}
+        validate(d,NOW)
+        for key in ("change_jpy","gross_change_jpy","change_pct"):
+            bad=copy.deepcopy(d);bad["comparisons"]["week"][key]+=1
+            with self.assertRaises(ValueError):validate(bad,NOW)
+    def test_attribution_identity(self):
+        d=fixture()
+        r={"category":"stocks","symbol":"TEST","base_date":"2026-12-03","date":"2026-12-04","price_jpy":5,"fx_jpy":2,"nav_jpy":0,"rounding_jpy":0,"change_jpy":7,"covered_jpy":100}
+        g={k:v for k,v in r.items() if k not in ("category","symbol")};g["rows"]=[r]
+        d["attribution"].update(groups=[g],excluded=[],status="complete",covered_count=1,coverage_pct=100)
+        validate(d,NOW)
+        r["price_jpy"]+=1;g["price_jpy"]+=1
+        with self.assertRaises(ValueError):validate(d,NOW)
+    def test_dividend_month_sequence(self):
+        d=fixture();div=d["dividends"]
+        div.update(status="complete",as_of="2026-12-05",period_start="2025-12-06",covered_count=1,coverage_pct=100,covered_annual_jpy=10,annual_jpy=10,excluded=[],
+                   rows=[{"symbol":"TEST","category":"stocks","currency":"USD","annual_jpy":10,"event_count":1,"latest_ex_date":"2026-12-04","yield_pct":10}],
+                   monthly=[{"month":"2025-12","covered_jpy":0}]+[{"month":f"2026-{m:02d}","covered_jpy":10 if m==12 else 0} for m in range(1,13)])
+        validate(d,NOW)
+        for month in ("2099-99","2026-11","2025-11"):
+            bad=copy.deepcopy(d);bad["dividends"]["monthly"][-1]["month"]=month
+            with self.assertRaises(ValueError):validate(bad,NOW)
     def test_no_rollback_or_conflicting_same_timestamp(self):
         d=fixture();old=copy.deepcopy(d);old["updated_at"]="2026-12-05T12:30:00+09:00"
         with self.assertRaises(ValueError):validate(d,NOW,old)
