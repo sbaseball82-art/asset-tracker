@@ -44,7 +44,7 @@ def issuer_record(key, record, asof):
     items=record.get("items")
     if not isinstance(items,list) or not MINIMUM[key]<=len(items)<=10000:
         raise ValueError("unexpected holdings count")
-    seen=set(); result=[]
+    seen=set(); result=[]; total_weight=0.0
     for r in items:
         if not isinstance(r,dict) or not text(r.get("ticker")):
             raise ValueError("invalid ticker")
@@ -54,12 +54,20 @@ def issuer_record(key, record, asof):
         if any(ch not in "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789." for ch in ticker):
             raise ValueError("noncanonical ticker")
         seen.add(ticker)
+        total_weight+=weight
+        asset_class=r.get("asset_class")
+        if asset_class!="Equity":
+            continue
         name=r.get("name"); sector=r.get("sector")
+        if isinstance(sector,str) and sector.strip().lower() in ("cash","cash and/or derivatives","currency","fixed income"):
+            raise ValueError("conflicting equity classification")
         result.append(Constituent(ticker,weight,name if text(name) else None,sector if text(sector) else None))
-    if sum(r.weight_pct for r in result)>100+1e-8:
+    if total_weight>100+1e-8:
         raise ValueError("overallocated holdings")
-    if key=="FANGPLUS" and len(result)!=10:
-        raise ValueError("FANG+ must have ten components")
+    if len(result)<MINIMUM[key]:
+        raise ValueError("too few verified equity constituents")
+    if key=="FANGPLUS" and (len(result)!=10 or any(not 8<=r.weight_pct<=12 for r in result)):
+        raise ValueError("FANG+ must have ten approximately equal components")
     return tuple(result),dated.isoformat(),uri.geturl()
 
 def build_lookthrough(public, feed=None):
@@ -74,19 +82,23 @@ def build_lookthrough(public, feed=None):
     holdings=public.get("holdings")
     if not isinstance(holdings,list) or not holdings:
         raise ValueError("missing holdings")
-    funds=[];cons={};seen=set();sources={};accepted={}
+    funds=[];cons={};seen=set();sources={};accepted={};price_dates={}
     for row in holdings:
         sym=row.get("symbol");cat=row.get("category");value=row.get("curr_jpy")
         if not text(sym) or sym in seen or cat not in ("stocks","etf","fund") or not number(value) or value<0 or row.get("stale") or row.get("missing"):
             raise ValueError("invalid holding")
+        price_date=day(row.get("curr_date"))
+        if not 0<=(asof-price_date).days<=4:
+            raise ValueError("holding price date stale or future")
+        price_dates[sym]=price_date.isoformat()
         seen.add(sym);name=row.get("name") if text(row.get("name")) else sym
         funds.append(Fund(sym,name,cat,value))
         if cat=="stocks":
             ticker=normalize_ticker(sym)
             if not ticker:
                 raise ValueError("invalid direct stock")
-            cons[sym]=FundConstituents(sym,(Constituent(ticker,100,name),),as_of=asof.isoformat(),source="direct public holding")
-            sources[sym]={"as_of":asof.isoformat(),"kind":"direct","proxy":None,"source_url":None}
+            cons[sym]=FundConstituents(sym,(Constituent(ticker,100,name),),as_of=price_date.isoformat(),source="direct public holding")
+            sources[sym]={"as_of":price_date.isoformat(),"kind":"direct","proxy":None,"source_url":None}
             continue
         if sym in EXCLUDED:
             cons[sym]=FundConstituents(sym,policy=POLICY_EXCLUDED,excluded_reason="現時点では分解対象外")
@@ -96,9 +108,10 @@ def build_lookthrough(public, feed=None):
             cons[sym]=FundConstituents(sym,error="未対応商品")
             continue
         try:
-            if key not in accepted:
-                accepted[key]=issuer_record(key,records.get(key),asof)
-            items,dated,uri=accepted[key]
+            cache_key=(key,price_date)
+            if cache_key not in accepted:
+                accepted[cache_key]=issuer_record(key,records.get(key),price_date)
+            items,dated,uri=accepted[cache_key]
         except (ValueError,TypeError,AttributeError):
             cons[sym]=FundConstituents(sym,error="公表基準日・構成比の検証済みデータ未取得")
             continue
@@ -113,7 +126,8 @@ def build_lookthrough(public, feed=None):
         raise ValueError("lookthrough total mismatch")
     coverage=result.coverage_pct
     effective=result.effective_coverage_pct()
-    show=not result.missing_required and effective>=90
+    mixed_dates=len(set(price_dates.values()))!=1
+    show=not mixed_dates and not result.missing_required and effective>=90
     positions=[]
     if show:
         for p in result.positions[:30]:
@@ -126,7 +140,7 @@ def build_lookthrough(public, feed=None):
             sectors[label]=sectors.get(label,0)+p.amount_jpy
     return {"schema_version":1,"is_sample":False,"date":asof.isoformat(),"total_jpy":total,"status":"ready" if show and effective>=95 else "warning" if show else "unavailable",
         "covered_jpy":round(result.attributed_jpy,2),"uncovered_jpy":round(result.uncovered_jpy,2),"unresolved_jpy":round(result.unresolved_jpy,2),"excluded_jpy":round(result.excluded_jpy,2),
-        "coverage_pct":round(coverage,6),"effective_coverage_pct":round(effective,6),"holdings":[{"symbol":f.id,"value_jpy":f.value_jpy} for f in funds],
+        "coverage_pct":round(coverage,6),"effective_coverage_pct":round(effective,6),"mixed_price_dates":mixed_dates,"holdings":[{"symbol":f.id,"value_jpy":f.value_jpy,"price_date":price_dates[f.id]} for f in funds],
         "unresolved":[{"symbol":u.fund_id,"value_jpy":u.value_jpy,"reason":u.reason} for u in result.unresolved],"excluded":[{"symbol":e.fund_id,"value_jpy":e.value_jpy,"reason":e.reason} for e in result.excluded],
         "sources":sources,"positions":positions,"sectors":[{"name":k,"amount_jpy":round(v,2)} for k,v in sorted(sectors.items(),key=lambda x:-x[1])],
         "note":"商品評価額×公表組入比率の概算。直接保有を含む。別株式クラスは別銘柄。代用ETF・指数を含む場合あり。"}
