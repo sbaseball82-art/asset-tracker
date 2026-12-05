@@ -28,7 +28,7 @@ def year_start(end):
 def analyze_dividends(portfolio, feed=None):
     result = {"status":"unavailable", "as_of": None, "period_start":None,
               "covered_count":0, "holding_count":0, "coverage_pct":None,
-              "covered_annual_jpy":None, "annual_jpy":None, "rows":[], "excluded":[]}
+              "covered_annual_jpy":None, "annual_jpy":None, "rows":[], "excluded":[], "monthly":[]}
     holdings = [(kind, symbol, row) for kind in ("stocks","etf","fund")
                 for symbol, row in (portfolio.get(kind) or {}).items()]
     result["holding_count"] = len(holdings)
@@ -40,6 +40,9 @@ def analyze_dividends(portfolio, feed=None):
             or abs(sum(r["curr_jpy"] for _,_,r in holdings)-total)>1):
         return result
     end = iso((feed or {}).get("as_of"))
+    if not feed:
+        result["excluded"]=[{"symbol":symbol,"reason":"配当・分配金データ未取得"} for _,symbol,_ in holdings]
+        return result
     if ((feed or {}).get("schema_version") != 1 or (feed or {}).get("is_sample") is not False
             or end is None or not 0 <= (as_of-end).days <= 4):
         return result
@@ -53,6 +56,11 @@ def analyze_dividends(portfolio, feed=None):
     fx_ok=(fx.get("stale") is False and number(fx.get("rate")) and fx["rate"]>0
            and fx_date is not None and 0 <= (as_of-fx_date).days <= 4)
     covered_value=0
+    monthly={}
+    month=start.replace(day=1)
+    while month<=end:
+        monthly[month.strftime("%Y-%m")]=0
+        month=(month.replace(day=28)+timedelta(days=4)).replace(day=1)
     for kind,symbol,h in holdings:
         item=items.get(symbol)
         reason=None
@@ -87,15 +95,27 @@ def analyze_dividends(portfolio, feed=None):
                         reason="配当日・金額・重複要確認"
                         break
                     seen.add(dt)
-                    amounts.append(amount)
+                    amounts.append((dt,amount))
                 if reason is None:
-                    annual=sum(amounts)*quantity/divisor*(fx["rate"] if expected_currency=="USD" else 1)
+                    factor=quantity/divisor*(fx["rate"] if expected_currency=="USD" else 1)
+                    annual=sum(v for _,v in amounts)*factor
                     if not number(annual):
                         reason="計算値不正"
                     else:
                         result["rows"].append({"symbol":symbol,"category":kind,"currency":expected_currency,
                             "annual_jpy":round(annual),"event_count":len(amounts),
+                            "latest_ex_date":max(seen).isoformat() if seen else None,
                             "yield_pct":round(annual/h["curr_jpy"]*100,2) if h["curr_jpy"]>0 else None})
+                        cumulative=0.0
+                        previous=0
+                        for dt,value in sorted(amounts):
+                            cumulative+=value
+                            rounded=round(cumulative*factor)
+                            monthly[dt.strftime("%Y-%m")]+=rounded-previous
+                            previous=rounded
+                        # Keep annual and month buckets reconciled even at floating-point ties.
+                        if amounts:
+                            monthly[max(seen).strftime("%Y-%m")]+=round(annual)-previous
                         covered_value+=h["curr_jpy"]
         if reason:
             result["excluded"].append({"symbol":symbol,"reason":reason})
@@ -104,6 +124,7 @@ def analyze_dividends(portfolio, feed=None):
     if result["rows"]:
         result["rows"].sort(key=lambda r:(-r["annual_jpy"],r["symbol"]))
         result["covered_annual_jpy"]=sum(r["annual_jpy"] for r in result["rows"])
+        result["monthly"]=[{"month":m,"covered_jpy":v} for m,v in monthly.items()]
         result["status"]="complete" if len(result["rows"])==len(holdings) else "partial"
         if result["status"]=="complete":
             result["annual_jpy"]=result["covered_annual_jpy"]
