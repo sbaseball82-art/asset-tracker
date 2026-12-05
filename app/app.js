@@ -1,7 +1,7 @@
-import {groupedValues,donut,ring,linePlot,monthlyBars} from './charts.mjs';
+import {groupedValues,donut,ring,linePlot,monthlyBars,allocationPercent} from './charts.mjs';
 import {emptyIncome,validateIncome,summarizeIncome,dividendScenario} from './income.mjs';
 import {MAX_BACKUP_BYTES,parseEnvelope,seal,unseal} from './private-storage.mjs';
-import {finite,validAmount,parseAmount,registeredTotal,investmentCapacity,project,hitYear,instrumentLabel} from './model.mjs';
+import {finite,validAmount,parseAmount,registeredTotal,investmentCapacity,project,hitYear,instrumentLabel,allocationGroups} from './model.mjs';
 const $=id=>document.getElementById(id), yen=v=>finite(v)?Math.round(v).toLocaleString('ja-JP')+'円':'未確認', man=v=>finite(v)?v.toLocaleString('ja-JP',{maximumFractionDigits:2})+'万円':'未確認', sign=v=>finite(v)?(v>0?'+':'')+yen(v):'未確認', pct=v=>finite(v)?v.toFixed(2)+'%':'未確認';
 const set=(id,v)=>{$(id).textContent=v;}, el=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
 function line(parent,label,value){const e=el('div');e.className='line';e.append(el('span',label),el('strong',value));parent.append(e);}
@@ -161,8 +161,18 @@ function renderAllocation(ok,total,rows){
  const holdings=$('allocationChart'),cats=$('categoryChart');holdings.replaceChildren();cats.replaceChildren();
  const labels={stocks:'個別株',etf:'ETF',fund:'投資信託'};
  const valid=ok&&rows.length&&rows.every(r=>!r.stale&&!r.missing&&Object.hasOwn(labels,r.category));
- const entries=valid?groupedValues(rows,'symbol','curr_jpy',total):null;
- if(!donut(holdings,displayEntries(entries),'公開資産の銘柄別構成','公開資産'))holdings.append(el('p','検証済みの構成データが不足しています。'));
+ const groups=valid?allocationGroups(rows,total):null;
+ const entries=groups?.map(g=>[g.label,g.value]);
+ if(!donut(holdings,entries,'公開資産の指数・商品別配分','公開資産'))holdings.append(el('p','検証済みの構成データが不足しています。'));
+ else {
+  const info=el('p',rows.length+'商品 → '+groups.length+'区分 ／ 全商品表示');info.className='muted allocation-info';holdings.append(info);
+  for(const g of groups.filter(g=>g.members.length>1)){
+   const detail=el('details');detail.className='allocation-detail';
+   const title=el('summary',g.label+'の内訳（'+g.members.length+'商品・'+allocationPercent(g.value,total)+'）');detail.append(title);
+   for(const member of g.members)line(detail,member.label+'（'+allocationPercent(member.value,total)+'）',yen(member.value));
+   detail.append(el('small','割合はグループ内ではなく公開投資資産全体に対する比率です。'));holdings.append(detail);
+  }
+ }
  const categories=valid?groupedValues(rows.map(r=>({label:labels[r.category],value:r.curr_jpy})),'label','value',total):null;
  if(!donut(cats,categories,'商品タイプ別配分','公開資産'))cats.append(el('p','検証済みの構成データが不足しています。'));
 }
