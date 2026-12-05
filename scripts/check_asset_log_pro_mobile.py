@@ -298,6 +298,16 @@ def run(browser_type, name, device, url, out, source, full=False):
         check_page(page,"analysis")
         expect(page.locator("#dividendSummary")).to_contain_text("期間欠損")
         expect(page.locator("#dividendSummary")).to_contain_text("未算出")
+        # Expire a valid preview without refresh or navigation.
+        from datetime import datetime, timezone, timedelta
+        near=(datetime.now(timezone.utc)-timedelta(days=4)+timedelta(seconds=8)).isoformat()
+        source.write_text(json.dumps({**FIXTURE,"updated_at":near},ensure_ascii=False),encoding="utf-8")
+        page.locator("#refresh").tap()
+        check_page(page,"studio")
+        expect(page.locator("#postGraphicPreview")).to_be_visible()
+        expect(page.locator("#postGraphicPreview")).to_be_hidden(timeout=15000)
+        expect(page.locator("#savePostGraphic")).to_be_disabled()
+        assert page.locator("#postGraphicPreview").get_attribute("src") is None
         # Serve changed JSON through actual HTTP rather than route interception:
         # service workers can bypass page.route in browser automation.
         for patch, quality in [
