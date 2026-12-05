@@ -28,7 +28,7 @@ def year_start(end):
 def analyze_dividends(portfolio, feed=None):
     result = {"status":"unavailable", "as_of": None, "period_start":None,
               "covered_count":0, "holding_count":0, "coverage_pct":None,
-              "covered_annual_jpy":None, "annual_jpy":None, "rows":[], "excluded":[], "monthly":[]}
+              "covered_annual_jpy":None, "annual_jpy":None, "rows":[], "excluded":[], "monthly":[], "calendar":[]}
     holdings = [(kind, symbol, row) for kind in ("stocks","etf","fund")
                 for symbol, row in (portfolio.get(kind) or {}).items()]
     result["holding_count"] = len(holdings)
@@ -95,10 +95,14 @@ def analyze_dividends(portfolio, feed=None):
                         reason="配当日・金額・重複要確認"
                         break
                     seen.add(dt)
-                    amounts.append((dt,amount))
+                    pay=iso(event.get("pay_date"))
+                    if event.get("pay_date") is not None and (pay is None or pay<dt):
+                        reason="支払日要確認"
+                        break
+                    amounts.append((dt,amount,pay))
                 if reason is None:
                     factor=quantity/divisor*(fx["rate"] if expected_currency=="USD" else 1)
-                    annual=sum(v for _,v in amounts)*factor
+                    annual=sum(v for _,v,_ in amounts)*factor
                     if not number(annual):
                         reason="計算値不正"
                     else:
@@ -108,17 +112,19 @@ def analyze_dividends(portfolio, feed=None):
                             "yield_pct":round(annual/h["curr_jpy"]*100,2) if h["curr_jpy"]>0 else None})
                         cumulative=0.0
                         previous=0
-                        for dt,value in sorted(amounts):
+                        for dt,value,pay in sorted(amounts):
                             cumulative+=value
                             rounded=round(cumulative*factor)
                             monthly[dt.strftime("%Y-%m")]+=rounded-previous
                             previous=rounded
+                            result["calendar"].append({"symbol":symbol,"ex_date":dt.isoformat(),"pay_date":pay.isoformat() if pay else None,"status":"historical"})
                         # Keep annual and month buckets reconciled even at floating-point ties.
                         if amounts:
                             monthly[max(seen).strftime("%Y-%m")]+=round(annual)-previous
                         covered_value+=h["curr_jpy"]
         if reason:
             result["excluded"].append({"symbol":symbol,"reason":reason})
+    result["calendar"].sort(key=lambda r:(r["ex_date"],r["symbol"]),reverse=True)
     result["covered_count"]=len(result["rows"])
     result["coverage_pct"]=round(covered_value/total*100,2)
     if result["rows"]:
