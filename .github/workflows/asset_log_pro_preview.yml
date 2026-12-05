@@ -10,6 +10,7 @@ on:
       - 'src/official_dividends.py'
       - '.github/workflows/asset_log_pro_daily.yml'
       - 'scripts/fetch_public_dividends.py'
+      - 'scripts/probe_issuer_dividends.py'
       - 'scripts/check_asset_log_pro_mobile.py'
       - 'tests/*asset_log_pro*'
       - '.github/workflows/asset_log_pro_preview.yml'
@@ -79,4 +80,24 @@ jobs:
           name: asset-log-pro-live-preview
           path: ${{ runner.temp }}/asset-log-pro-live-preview/
           include-hidden-files: true
+          retention-days: 7
+
+  issuer-probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Probe issuer pages without publishing
+        run: |
+          ASOF=$(python -c 'import json; print(json.load(open("portfolio.json"))["date"])')
+          python scripts/probe_issuer_dividends.py --as-of "$ASOF" --out "$RUNNER_TEMP/issuer-probe.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: issuer-dividend-probe
+          path: ${{ runner.temp }}/issuer-probe.json
           retention-days: 7
