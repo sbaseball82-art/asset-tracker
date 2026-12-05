@@ -19,6 +19,11 @@ def merge_verified_snapshot(feed):
     if feed.get("as_of")!=AS_OF.isoformat() or feed.get("is_sample") is not False:
         return feed
     common={"verified":True,"split_review":False,"period_start":year_start(AS_OF).isoformat(),"period_end":AS_OF.isoformat()}
+    feed["schedule"]=[
+        {"symbol":"HDV","ex_date":"2026-12-15","pay_date":"2026-12-18","status":"scheduled",
+         "source":"https://www.ishares.com/us/literature/shareholder-letters/isharesandblackrocketfsdistributionschedule.pdf"},
+        {"symbol":"8931224C","ex_date":"2026-12-28","pay_date":None,"status":"scheduled",
+         "source":"https://www.sbiam.co.jp/fund/memo/sa_2024122003.html"}]
     feed["instruments"]["HDV"]={**common,"currency":"USD","unit_size":1,"source":HDV_SOURCE,
          "events":[{"ex_date":ex,"pay_date":pay,"amount":value} for ex,pay,value in HDV]}
     feed["instruments"]["8931224C"]={**common,"currency":"JPY","unit_size":10000,"source":SBI_SOURCE,
