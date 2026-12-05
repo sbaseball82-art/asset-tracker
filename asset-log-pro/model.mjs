@@ -21,3 +21,12 @@ export function hitYear(series,target) {
   if (!Array.isArray(series)||!validAmount(target)) return null;
   const i=series.findIndex(v=>finite(v)&&v>=target);return i<0?null:i;
 }
+ 
+// Display only: stable instrument codes remain in all calculations and saved records.
+const fundLabels=Object.freeze({'04311181':'FANG+','29313233':'NASDAQ100（ニッセイ）','89311199':'S&P500','8931224C':'SCHD','79314186':'イノベーションAI','89311265':'NASDAQ100（SBI）'});
+export function instrumentLabel(symbol, holdings=[]){
+ if(Object.hasOwn(fundLabels,symbol))return fundLabels[symbol];
+ const h=Array.isArray(holdings)?holdings.find(r=>r.symbol===symbol):null;
+ if(h?.category==='fund'&&typeof h.name==='string'&&h.name.trim())return h.name.trim();
+ return symbol;
+}
