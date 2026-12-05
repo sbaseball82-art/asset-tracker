@@ -27,10 +27,10 @@ export function donut(box,entries,label,totalLabel){
  chart.append(svg('circle',{cx:100,cy:100,r:radius,fill:'none',stroke:'#26374d','stroke-width':24}));
  let offset=0;
  entries.forEach(([name,value],i)=>{const length=value/total*circ;if(length>0){const seg=svg('circle',{cx:100,cy:100,r:radius,fill:'none',stroke:colors[i%colors.length],'stroke-width':24,'stroke-dasharray':length+' '+(circ-length),'stroke-dashoffset':-offset,transform:'rotate(-90 100 100)'});seg.append(svg('title',{},name+' '+money(value)));chart.append(seg);}offset+=length;});
- chart.append(svg('text',{x:100,y:91,'text-anchor':'middle',fill:'#a4b4c9','font-size':12},totalLabel),svg('text',{x:100,y:113,'text-anchor':'middle',fill:'#eef3fb','font-size':15,'font-weight':700},total>=100000?Math.round(total/10000).toLocaleString('ja-JP')+'万円':money(total)));
+ chart.append(svg('text',{x:100,y:91,'text-anchor':'middle',fill:'#a4b4c9','font-size':12},totalLabel),svg('text',{x:100,y:113,'text-anchor':'middle',fill:'#eef3fb','font-size':15,'font-weight':700},total>=100000?'約'+Math.round(total/10000).toLocaleString('ja-JP')+'万円':money(total)));
  wrap.append(chart);
  const legend=document.createElement('div');legend.className='viz-legend';
- entries.forEach(([name,value],i)=>{const row=document.createElement('div');row.className='viz-legend-row';const dot=svg('svg',{viewBox:'0 0 12 12',width:12,height:12,'aria-hidden':true});dot.append(svg('circle',{cx:6,cy:6,r:5,fill:colors[i%colors.length]}));const title=txt('span',name),amount=txt('strong',(value/total*100).toFixed(1)+'%');row.append(dot,title,amount);legend.append(row);});
+ entries.forEach(([name,value],i)=>{const row=document.createElement('div');row.className='viz-legend-row';const dot=svg('svg',{viewBox:'0 0 12 12',width:12,height:12,'aria-hidden':true});dot.append(svg('circle',{cx:6,cy:6,r:5,fill:colors[i%colors.length]}));const title=txt('span',name),amount=txt('strong',(value/total*100).toFixed(1)+'%');title.title=money(value);row.append(dot,title,amount);legend.append(row);});
  wrap.append(legend);box.append(wrap);return true;
 }
 export function ring(box,value,target,label,format){
