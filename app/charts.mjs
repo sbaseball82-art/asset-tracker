@@ -33,11 +33,13 @@ export function donut(box,entries,label,totalLabel){
  entries.forEach(([name,value],i)=>{const row=document.createElement('div');row.className='viz-legend-row';const dot=svg('svg',{viewBox:'0 0 12 12',width:12,height:12,'aria-hidden':true});dot.append(svg('circle',{cx:6,cy:6,r:5,fill:colors[i%colors.length]}));const title=txt('span',name),amount=txt('strong',(value/total*100).toFixed(1)+'%');title.title=money(value);row.append(dot,title,amount);legend.append(row);});
  wrap.append(legend);box.append(wrap);return true;
 }
+export function ringProgress(value,target){return finite(value)&&value>=0&&finite(target)&&target>0?(value/target*100).toFixed(1)+'%':'未算出';}
+export function monthlyTick(value,max){return max<10000?Math.round(value).toLocaleString('ja-JP')+'円':(value/10000).toLocaleString('ja-JP',{maximumFractionDigits:1})+'万';}
 export function ring(box,value,target,label,format){
- const wrap=document.createElement('div');wrap.className='viz-ring';const chart=frame(label,100,100),r=38,c=2*Math.PI*r,known=finite(value)&&value>=0&&finite(target)&&target>0;
+ const wrap=document.createElement('div');wrap.className='viz-ring';const chart=frame(label+'：'+ringProgress(value,target),100,100),r=38,c=2*Math.PI*r,known=finite(value)&&value>=0&&finite(target)&&target>0;
  chart.append(svg('circle',{cx:50,cy:50,r,fill:'none',stroke:'#26374d','stroke-width':8}));
  if(known){const n=Math.min(1,value/target)*c;chart.append(svg('circle',{cx:50,cy:50,r,fill:'none',stroke:'#51d1d0','stroke-width':8,'stroke-dasharray':n+' '+(c-n),transform:'rotate(-90 50 50)'}));}
- chart.append(svg('text',{x:50,y:55,fill:'#eef3fb','font-size':13,'font-weight':700,'text-anchor':'middle'},known?(value/target*100).toFixed(1)+'%':'未算出'));
+ chart.append(svg('text',{x:50,y:55,fill:'#eef3fb','font-size':13,'font-weight':700,'text-anchor':'middle'},ringProgress(value,target)));
  wrap.append(chart,txt('strong',label),txt('small',format));box.append(wrap);
 }
 export function linePlot(box,points,{label,step=null,zero=false,marks=[]}={}){
@@ -55,7 +57,7 @@ export function linePlot(box,points,{label,step=null,zero=false,marks=[]}={}){
 export function monthlyBars(box,rows,label){
  if(!Array.isArray(rows)||!rows.length||rows.some(r=>!finite(r.covered_jpy)||r.covered_jpy<0||!/^\d{4}-\d{2}$/.test(r.month)))return false;
  const chart=frame(label,320,175),max=Math.max(1,...rows.map(r=>r.covered_jpy)),step=260/rows.length;
- for(let i=0;i<4;i++){const y=133-i*37;chart.append(svg('line',{x1:46,x2:308,y1:y,y2:y,stroke:'#26374d'}),svg('text',{x:41,y:y+3,'text-anchor':'end',fill:'#a4b4c9','font-size':9},(max*i/3/10000).toFixed(1)+'万'));}
+ for(let i=0;i<4;i++){const y=133-i*37;chart.append(svg('line',{x1:46,x2:308,y1:y,y2:y,stroke:'#26374d'}),svg('text',{x:41,y:y+3,'text-anchor':'end',fill:'#a4b4c9','font-size':9},monthlyTick(max*i/3,max)));}
  rows.forEach((r,i)=>{const x=46+i*step,h=r.covered_jpy/max*111;if(h>0){const bar=svg('rect',{x:x+2,y:133-h,width:Math.max(1,step-4),height:h,rx:2,fill:'#51d1d0'});bar.append(svg('title',{},r.month+' '+money(r.covered_jpy)));chart.append(bar);}if(i===0||i===rows.length-1||i%3===0)chart.append(svg('text',{x:x+step/2,y:150,'text-anchor':'middle',fill:'#a4b4c9','font-size':9},r.month.slice(2).replace('-','/')));});
  box.append(chart);return true;
 }
