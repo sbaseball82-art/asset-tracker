@@ -29,6 +29,10 @@ FIXTURE = {
                 {"date": "2026-12-04", "total_jpy": 29_900_000, "complete": True, "stale": False},
                 {"date": "2026-12-05", "total_jpy": 30_000_000, "complete": True, "stale": False}],
     "direct_usd_per_yen_jpy": 150_000,
+    "attribution": {"status":"complete","covered_count":1,"holding_count":1,"coverage_pct":100,
+        "snapshot":{"base_date":"2026-12-04","date":"2026-12-05","gross_change_jpy":100000,"estimated_flow_jpy":0,"market_change_jpy":100000},
+        "groups":[{"base_date":"2026-12-03","date":"2026-12-04","price_jpy":-200000,"fx_jpy":350000,"nav_jpy":0,"rounding_jpy":0,"change_jpy":150000,
+                   "rows":[{"symbol":"TEST","change_jpy":150000}]}],"excluded":[]},
 }
 KEY = "asset-log-pro:private:encrypted:v1"
 PASS = "synthetic-test-passphrase-2026"
@@ -69,6 +73,12 @@ def run(browser_type, name, device, url, out, source, full=False):
         check_page(page, tab)
         page.screenshot(path=str(out / f"{name}-{tab}.png"), full_page=True)
     if full:
+        check_page(page, "analysis")
+        expect(page.locator("#snapshotBridge")).to_contain_text("+100,000円")
+        expect(page.locator("#quoteAttribution")).to_contain_text("+150,000円")
+        expect(page.locator("#quoteAttribution")).to_contain_text("-200,000円")
+        page.locator("#quoteAttribution summary").first.tap()
+        expect(page.locator("#quoteAttribution details")).to_contain_text("TEST")
         check_page(page, "plan")
         page.locator("#asset0").fill("1234.56")
         expect(page.locator("#privateTotal")).to_have_text("算出保留")
@@ -151,6 +161,8 @@ def run(browser_type, name, device, url, out, source, full=False):
             check_page(page, "home")
             expect(page.locator("#quality")).to_contain_text(quality)
             expect(page.locator("#total")).to_have_text("算出保留")
+            check_page(page, "analysis")
+            expect(page.locator("#quoteAttribution")).to_contain_text("不足")
             check_page(page, "studio")
             expect(page.locator("#copyPost")).to_be_disabled()
         source.unlink()
