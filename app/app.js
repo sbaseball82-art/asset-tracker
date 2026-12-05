@@ -42,7 +42,7 @@ function renderAttribution(ok){
  if(s){snap.append(el('p',s.base_date+' → '+s.date));line(snap,'総評価額の増減',sign(s.gross_change_jpy));line(snap,'数量変化による概算拠出',sign(s.estimated_flow_jpy));line(snap,'概算拠出を除く増減',sign(s.market_change_jpy));}
  else snap.append(el('p','比較可能な資産記録が不足しています。'));
  quotes.append(el('h3','株価・為替・基準価額の寄与'));
- if(!Array.isArray(a?.groups)||!a.groups.length){quotes.append(el('p','検算できる価格データが不足しています。'));return;}
+ if(!Array.isArray(a?.groups)||!a.groups.length){quotes.append(el('p','検算できる価格データが不足しています。'));if(a?.excluded?.length){const d=el('details');d.append(el('summary','未算出銘柄と理由'));for(const r of a.excluded)line(d,r.symbol,r.reason);quotes.append(d);}return;}
  const coverage=el('p','検算対象 '+a.covered_count+'/'+a.holding_count+'商品（評価額ベース '+pct(a.coverage_pct)+'）');
  coverage.className=a.status==='complete'?'muted':'warning';quotes.append(coverage);
  if(a.status!=='complete')quotes.append(el('p','一部未確認または価格期間が異なります。全体の寄与額ではありません。'));
