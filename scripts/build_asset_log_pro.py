@@ -5,10 +5,14 @@ import json
 import math
 import shutil
 import struct
+import sys
 import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+from src.portfolio_attribution import analyze_attribution
 SHELL = ("index.html", "app.css", "app.js", "model.mjs", "manifest.webmanifest", "icon.svg", "sw.js")
 COMPARISON_FIELDS = ("base_date", "base_jpy", "change_jpy", "change_pct", "gross_change_jpy", "cash_flow_jpy")
 HOLDING_FIELDS = ("name", "curr_jpy", "change_pct", "curr_date", "stale", "missing")
@@ -39,6 +43,7 @@ def export_portfolio(source):
             rows.append({"category": category, "symbol": str(symbol), **pick(row, HOLDING_FIELDS)})
     return {
         "schema_version": 1,
+        "attribution": analyze_attribution(source),
         **pick(source, ("date", "updated_at", "total_jpy", "complete", "status")),
         "comparisons": {key: pick(comparisons[key], COMPARISON_FIELDS)
                         if isinstance(comparisons.get(key), dict) else None
