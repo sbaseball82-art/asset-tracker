@@ -1,0 +1,82 @@
+name: ASSET LOG PRO preview
+on:
+  pull_request:
+    paths:
+      - 'app/**'
+      - 'scripts/build_asset_log_pro.py'
+      - 'scripts/validate_asset_log_pro_daily.py'
+      - 'src/portfolio_attribution.py'
+      - 'src/portfolio_dividends.py'
+      - 'src/official_dividends.py'
+      - '.github/workflows/asset_log_pro_daily.yml'
+      - 'scripts/fetch_public_dividends.py'
+      - 'scripts/check_asset_log_pro_mobile.py'
+      - 'tests/*asset_log_pro*'
+      - '.github/workflows/asset_log_pro_preview.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test public export
+        run: python -m unittest discover -s tests -p 'test_asset_log_pro_*.py'
+      - name: Test calculations and syntax
+        run: |
+          node --test tests/asset_log_pro_*.test.mjs
+          node --input-type=module --check < app/app.js
+          node --check app/sw.js
+      - name: Build public-only preview
+        run: python scripts/build_asset_log_pro.py --out "${{ runner.temp }}/asset-log-pro-preview"
+      - name: Install mobile browser test engines
+        run: |
+          python -m pip install playwright==1.51.0
+          python -m playwright install --with-deps webkit chromium
+          sudo apt-get install -y fonts-noto-cjk
+      - name: iPhone-size WebKit and Chromium interaction tests
+        run: python scripts/check_asset_log_pro_mobile.py --app "${{ runner.temp }}/asset-log-pro-preview" --out "${{ runner.temp }}/asset-log-pro-mobile-evidence"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: asset-log-pro-mobile-evidence
+          path: ${{ runner.temp }}/asset-log-pro-mobile-evidence/
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: asset-log-pro-preview
+          path: ${{ runner.temp }}/asset-log-pro-preview/
+          include-hidden-files: true
+          retention-days: 7
+  live-dividend-preview:
+    # Network probe is separate from deterministic browser tests.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install optional public-source dependencies
+        run: python -m pip install 'yfinance>=0.2.40' 'pandas_market_calendars>=5,<6'
+      - name: Retrieve public dividends and validate session coverage
+        run: python scripts/fetch_public_dividends.py --out "${{ runner.temp }}/public-dividends.json"
+      - name: Build public preview with verified coverage
+        run: |
+          python scripts/build_asset_log_pro.py --dividends "${{ runner.temp }}/public-dividends.json" --out "${{ runner.temp }}/asset-log-pro-live-preview"
+          python scripts/validate_asset_log_pro_daily.py "${{ runner.temp }}/asset-log-pro-live-preview/data/portfolio.json"
+          python -c "import json; from pathlib import Path; d=json.loads(Path('${{ runner.temp }}/asset-log-pro-live-preview/data/portfolio.json').read_text())['dividends']; print(json.dumps({k:d[k] for k in ['status','covered_count','holding_count','coverage_pct','covered_annual_jpy','annual_jpy']},ensure_ascii=False))"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: asset-log-pro-live-preview
+          path: ${{ runner.temp }}/asset-log-pro-live-preview/
+          include-hidden-files: true
+          retention-days: 7
