@@ -6,7 +6,8 @@ const assetTypes=['現金（手元）','預金','NISA（公開分を除く）','
 assetTypes.forEach((label,i)=>{const l=el('label',label+'（万円）');const inp=el('input');inp.id='asset'+i;inp.type='number';inp.inputMode='decimal';inp.min='0';inp.max='10000000';inp.step='any';inp.placeholder='未登録';l.append(inp);$('assets').append(l);});
 const ids=[...assetTypes.map((_,i)=>'asset'+i),'gross','net','expenses','annual','rate','base'];
 let data=null,postText='',aiText='',refreshId=0;
-function current(){return data?.complete===true&&data.status==='ok'&&validAmount(data.total_jpy)?data.total_jpy:null;}
+function snapshotFresh(){const stamp=Date.parse(data?.updated_at||'');const age=Date.now()-stamp;return Number.isFinite(age)&&age>=-3600000&&age<=4*86400000;}
+function current(){return data?.complete===true&&data.status==='ok'&&snapshotFresh()&&validAmount(data.total_jpy)?data.total_jpy:null;}
 function updatePlan(){
  const amount=registeredTotal(current(),assetTypes.map((_,i)=>parseAmount($('asset'+i).value)),$('verified').checked&&!assetTypes.some((_,i)=>!$('asset'+i).validity.valid));
  const invalidAsset=assetTypes.some((_,i)=>$('asset'+i).validity.badInput||($('asset'+i).value!==''&&parseAmount($('asset'+i).value)===null));
@@ -25,7 +26,7 @@ function updatePlan(){
 }
 function renderChart(){
  const box=$('chart');box.replaceChildren();
- const h=(Array.isArray(data?.history)?data.history:[]).filter(x=>x.complete===true&&x.stale===false&&finite(x.total_jpy)&&typeof x.date==='string').sort((a,b)=>a.date.localeCompare(b.date)).slice(-90);
+ const h=(Array.isArray(data?.history)?data.history:[]).filter(x=>x.complete===true&&x.stale===false&&finite(x.total_jpy)&&typeof x.date==='string'&&Number.isFinite(Date.parse(x.date))).sort((a,b)=>a.date.localeCompare(b.date)).slice(-90);
  if(h.length<2){set('chartCaption','検証済み履歴が不足しています。');return;}
  const vs=h.map(x=>x.total_jpy),lo=Math.min(...vs),hi=Math.max(...vs),span=hi-lo||1,dates=h.map(x=>Date.parse(x.date)),duration=dates.at(-1)-dates[0]||1;
  const svg=(tag,attrs)=>{const e=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);return e;};
@@ -37,7 +38,7 @@ function renderChart(){
 function render(){
  const total=current(),ok=total!==null;
  set('total',ok?yen(total):'算出保留');set('status',ok?'公開データを反映':'データ要確認');
- set('asof','取得日時 '+(data?.updated_at||'不明'));set('quality',data?.status==='degraded'?'旧価格等を含むため算出保留':data?.complete===false?'価格不足':data?'価格基準日・更新日時をご確認ください。':'公開データ未取得');
+ set('asof','取得日時 '+(data?.updated_at||'不明'));set('quality',data?.status==='degraded'?'旧価格等を含むため算出保留':data?.complete===false?'価格不足':data&&!snapshotFresh()?'更新日時が古いか不正なため算出保留':data?'価格基準日・更新日時をご確認ください。':'公開データ未取得');
  const day=data?.comparisons?.day;set('day',ok&&day?'前日比 '+sign(day.change_jpy)+'（'+pct(day.change_pct)+'）':'前日比 未確認');$('day').className=ok&&finite(day?.change_jpy)?day.change_jpy>=0?'positive':'negative':'muted';
  const goals=$('goals');goals.replaceChildren();for(const target of [1e8,2e8,3e8]){line(goals,target/1e8+'億円',ok?pct(total/target*100):'未確認');if(ok){const p=el('progress');p.max=target;p.value=Math.min(total,target);p.setAttribute('aria-label',target/1e8+'億円への進捗');goals.append(p);}}
  const comps=$('comparisons');comps.replaceChildren();for(const [k,l] of [['day','前日'],['week','先週'],['month','先月'],['ytd','年初来']]){const c=ok?data.comparisons?.[k]:null;line(comps,l,c?sign(c.change_jpy)+' / '+pct(c.change_pct):'未確認');if(c){line(comps,'　総額差 / 概算拠出',sign(c.gross_change_jpy)+' / '+sign(c.cash_flow_jpy));}}
