@@ -24,8 +24,18 @@ FIXTURE = {
                             "gross_change_jpy": 100_000, "cash_flow_jpy": 0},
                     "week": None, "month": None, "ytd": None},
     "holdings": [{"category": "etf", "symbol": "TEST", "name": "検証専用の長い日本語ファンド名・米国株式投資信託",
-                  "curr_jpy": 20_000_000, "change_pct": 0.33, "curr_date": "2026-12-04", "stale": False, "missing": False},
-                 {"category":"fund","symbol":"04311181","name":"iFreeNEXT FANG+","curr_jpy":10_000_000,"change_pct":0.1,"curr_date":"2026-12-04","stale":False,"missing":False}],
+                  "curr_jpy": 7_000_000, "change_pct": 0.33, "curr_date": "2026-12-04", "stale": False, "missing": False},
+                 {"category":"fund","symbol":"04311181","name":"iFreeNEXT FANG+","curr_jpy":10_000_000,"change_pct":0.1,"curr_date":"2026-12-04","stale":False,"missing":False},
+                 {"category":"etf","symbol":"QQQ","name":"QQQ","curr_jpy":3000000,"change_pct":0.1,"curr_date":"2026-12-04","stale":False,"missing":False},
+                 {"category":"fund","symbol":"29313233","name":"ニッセイNASDAQ100","curr_jpy":1000000,"change_pct":0.1,"curr_date":"2026-12-04","stale":False,"missing":False},
+                 {"category":"fund","symbol":"89311265","name":"SBI NASDAQ100","curr_jpy":1000000,"change_pct":0.1,"curr_date":"2026-12-04","stale":False,"missing":False},
+                 {"category":"etf","symbol":"VTI","name":"VTI","curr_jpy":3000000,"change_pct":0.1,"curr_date":"2026-12-04","stale":False,"missing":False},
+                 {"category":"etf","symbol":"VYM","name":"VYM","curr_jpy":2000000,"change_pct":0.1,"curr_date":"2026-12-04","stale":False,"missing":False},
+                 {"category":"fund","symbol":"89311199","name":"SBI S&P500","curr_jpy":1000000,"change_pct":0.1,"curr_date":"2026-12-04","stale":False,"missing":False},
+                 {"category":"etf","symbol":"HDV","name":"HDV","curr_jpy":1000000,"change_pct":0.1,"curr_date":"2026-12-04","stale":False,"missing":False},
+                 {"category":"fund","symbol":"8931224C","name":"SBI SCHD","curr_jpy":500000,"change_pct":0.1,"curr_date":"2026-12-04","stale":False,"missing":False},
+                 {"category":"fund","symbol":"79314186","name":"イノベーションAI","curr_jpy":494000,"change_pct":0.1,"curr_date":"2026-12-04","stale":False,"missing":False},
+                 {"category":"etf","symbol":"DRAM","name":"DRAM","curr_jpy":6000,"change_pct":0.1,"curr_date":"2026-12-04","stale":False,"missing":False}],
     "history": [{"date": "2026-12-03", "total_jpy": 29_000_000, "complete": True, "stale": False},
                 {"date": "2026-12-04", "total_jpy": 29_900_000, "complete": True, "stale": False},
                 {"date": "2026-12-05", "total_jpy": 30_000_000, "complete": True, "stale": False}],
@@ -76,6 +86,17 @@ def run(browser_type, name, device, url, out, source, full=False):
     expect(page.locator("#allocationChart .viz-donut")).to_be_visible()
     expect(page.locator("#allocationChart .viz-legend")).to_contain_text("FANG+")
     expect(page.locator("#allocationChart .viz-legend")).not_to_contain_text("04311181")
+    expect(page.locator("#allocationChart .viz-legend")).to_contain_text("NASDAQ100")
+    expect(page.locator("#allocationChart .viz-legend")).to_contain_text("16.7%")
+    expect(page.locator("#allocationChart .viz-legend")).not_to_contain_text("その他")
+    assert page.locator("#allocationChart .viz-legend-row").count()==10
+    expect(page.locator("#allocationChart .viz-legend")).to_contain_text("DRAM")
+    expect(page.locator("#allocationChart .viz-legend")).to_contain_text("0.02%")
+    page.locator("#allocationChart details summary").tap()
+    expect(page.locator("#allocationChart details")).to_contain_text("QQQ")
+    expect(page.locator("#allocationChart details")).to_contain_text("NASDAQ100（ニッセイ）")
+    expect(page.locator("#allocationChart details")).to_contain_text("NASDAQ100（SBI）")
+    page.locator("#allocationChart details summary").tap()
     assert page.locator("#goals .viz-ring").count()==3
     expect(page.locator("#goals .viz-ring svg").first).to_have_attribute("aria-label","1億円：30.0%")
     assert page.locator("#homeIncomeGoals .viz-ring").count()==3
