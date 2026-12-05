@@ -11,11 +11,12 @@ import json
 import shutil
 import tempfile
 import threading
+from datetime import datetime, timezone
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 
 FIXTURE = {
-    "schema_version": 1, "date": "2026-12-05", "updated_at": "2026-12-05T07:00:00+09:00",
+    "schema_version": 1, "date": "2026-12-05", "updated_at": datetime.now(timezone.utc).isoformat(),
     "total_jpy": 30_000_000, "complete": True, "status": "ok",
     "comparisons": {"day": {"base_date": "2026-12-04", "base_jpy": 29_900_000,
                             "change_jpy": 100_000, "change_pct": 0.33,
@@ -133,7 +134,7 @@ def run(browser_type, name, device, url, out, full=False):
         expect(page.locator("#storageStatus")).to_have_text("消去しました。")
         assert page.evaluate("(key)=>localStorage.getItem(key)", KEY) is None
         # Unknown/incomplete/stale data must not look like valid new prices.
-        for patch in [{"complete": False, "total_jpy": None}, {"status":"degraded"}]:
+        for patch in [{"complete": False, "total_jpy": None}, {"status":"degraded"}, {"updated_at":"2000-01-01T00:00:00Z"}]:
             page.route("**/data/portfolio.json", lambda route, p=patch: route.fulfill(json={**FIXTURE,**p}))
             page.locator("#refresh").tap()
             expect(page.locator("#status")).to_have_text("データ要確認")
@@ -148,6 +149,26 @@ def run(browser_type, name, device, url, out, full=False):
         page.unroute("**/data/portfolio.json")
         page.locator("#refresh").tap()
         expect(page.locator("#status")).to_have_text("公開データを反映")
+        # Confirm manifest and icons; iOS Home Screen installation requires a real device.
+        manifest=page.request.get(url+"manifest.webmanifest").json()
+        assert manifest["display"]=="standalone"
+        for icon in ["apple-touch-icon.png","icon-192.png","icon-512.png"]:
+            response=page.request.get(url+icon)
+            assert response.ok and response.body().startswith(b"\x89PNG\r\n\x1a\n")
+        page.wait_for_function("!!navigator.serviceWorker?.controller", timeout=20000)
+        cached=page.evaluate("""async()=>{const keys=await caches.keys();const entries=await Promise.all(keys.filter(k=>k.startsWith('asset-log-pro-shell-')).map(async k=>(await (await caches.open(k)).keys()).map(r=>r.url)));return entries.flat()}""")
+        assert any(x.endswith("/app.js") for x in cached) and not any("/data/" in x for x in cached)
+        # Chromium offline reload exercises service-worker response; real iOS offline
+        # behavior must still be checked on a device.
+        if browser_type.name=="chromium":
+            context.set_offline(True)
+            page.reload(wait_until="domcontentloaded")
+            expect(page.locator("#status")).to_have_text("取得失敗・要確認")
+            check_page(page,"plan")
+            expect(page.locator("#privateTotal")).to_have_text("算出保留")
+            context.set_offline(False)
+            page.locator("#refresh").tap()
+            expect(page.locator("#status")).to_have_text("公開データを反映")
         # No private values in requests, and no write requests.
         assert all(m=="GET" and "2345.67" not in u+b and PASS not in u+b for m,u,b in outbound), outbound
         assert not errors, errors
