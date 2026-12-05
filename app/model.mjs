@@ -50,3 +50,24 @@ export function allocationGroups(rows,total){
  for(const g of result)g.members.sort((a,b)=>b.value-a.value||a.symbol.localeCompare(b.symbol));
  return result;
 }
+
+ 
+const DAY=86400000;
+function dayStamp(value){
+ if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value))return null;
+ const t=Date.parse(value);
+ return Number.isFinite(t)&&new Date(t).toISOString().slice(0,10)===value?t:null;
+}
+export function historyWindow(rows,asOf,days){
+ const end=dayStamp(asOf);
+ if(end===null||!Array.isArray(rows)||![7,30,90,365,null].includes(days))return [];
+ const counts=new Map();
+ for(const r of rows){const t=dayStamp(r?.date);if(t!==null)counts.set(t,(counts.get(t)||0)+1);}
+ const start=days===null?-Infinity:end-(days-1)*DAY;
+ return rows.filter(r=>{const t=dayStamp(r?.date);return t!==null&&t>=start&&t<=end&&counts.get(t)===1&&r.complete===true&&r.stale===false&&validAmount(r.total_jpy);}).sort((a,b)=>a.date.localeCompare(b.date));
+}
+export function historyStats(rows){
+ if(!rows.length)return null;
+ const values=rows.map(r=>r.total_jpy),first=values[0],last=values.at(-1);
+ return {min:Math.min(...values),max:Math.max(...values),first,last,count:values.length,change:values.length>=2?last-first:null,changePct:values.length>=2&&first>0?(last-first)/first*100:null};
+}
