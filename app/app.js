@@ -122,9 +122,9 @@ function renderIncome(){
  const max=Math.max(1,...s.years.map(x=>x[1]));for(const [y,v] of s.years){line(growth,y+'年（記録分）',yen(v));const p=el('progress');p.max=max;p.value=v;p.setAttribute('aria-label',y+'年の受取額');growth.append(p);}
  const receipts=$('incomeReceipts');receipts.replaceChildren();
  for(const [i,r] of income.receipts.entries()){const row=el('div');line(row,r.date+' '+r.symbol+' '+r.account,yen(r.net));const b=el('button','この記録を削除');b.addEventListener('click',()=>{if(confirm('この記録を削除しますか？')){income.receipts.splice(i,1);renderIncome();}});row.append(b);receipts.append(row);}
- const pub=$('publicCalendar');pub.replaceChildren();pub.append(el('h4','公表履歴（支払日は未公表の場合あり）'));
+ const pub=$('publicCalendar');pub.replaceChildren();pub.append(el('h4','公表予定・履歴（支払日は未公表の場合あり）'));
  if(!d?.calendar?.length)pub.append(el('p','公表日程未取得'));
- for(const r of d?.calendar||[])line(pub,r.symbol+' 権利落ち・決算 '+r.ex_date,'支払 '+(r.pay_date||'未確認'));
+ for(const r of d?.calendar||[])line(pub,(r.status==='scheduled'?'予定（変更あり） ':'実績 ')+r.symbol+' 権利落ち・決算 '+r.ex_date,'支払 '+(r.pay_date||'未確認'));
  const cal=$('privateCalendar');cal.replaceChildren();cal.append(el('h4','本人入力の予定'));
  if(!income.schedules.length)cal.append(el('p','予定未登録'));
  for(const [i,r] of income.schedules.entries()){const row=el('div');line(row,r.symbol,'権利落ち・決算 '+(r.ex||'未入力')+' / 入金 '+(r.pay||'未入力'));const b=el('button','この予定を削除');b.addEventListener('click',()=>{if(confirm('この予定を削除しますか？')){income.schedules.splice(i,1);renderIncome();}});row.append(b);cal.append(row);}
