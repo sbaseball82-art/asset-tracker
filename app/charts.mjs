@@ -97,7 +97,7 @@ export function postGraphic(canvas,report){
   text(value,x+18,y+87,324,37,Number.isFinite(n)?n<0?red:n>0?teal:white:i===3?gold:white,700);
   text(caption,x+18,y+124,324,20,muted);
  });
- text('増減：概算拠出調整後。配当：過去12カ月×現在数量、実入金ではない。',44,589,1112,23,muted,400);
+ text('増減：概算拠出調整後。配当基準日：'+(d?.as_of||'未確認')+' ／ 過去12カ月×現在数量、実入金ではない。',44,589,1112,23,muted,400);
  text('記録・情報共有目的。投資助言ではありません。個人の非公開資産は含めません。',44,631,1112,22,muted,400);
  return canvas.toDataURL('image/png');
 }
