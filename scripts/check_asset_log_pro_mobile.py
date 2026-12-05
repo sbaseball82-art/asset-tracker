@@ -207,6 +207,18 @@ def run(browser_type, name, device, url, out, source, full=False):
         png=image_file.path().read_bytes()
         assert png[:8]==bytes.fromhex("89504e470d0a1a0a")
         assert int.from_bytes(png[16:20],"big")==1200 and int.from_bytes(png[20:24],"big")==675
+        page.locator("#graphicLayout").select_option("square")
+        expect(page.locator("#postGraphicPreview")).to_be_visible()
+        page.wait_for_function("document.querySelector('#postGraphicPreview').naturalWidth===1080&&document.querySelector('#postGraphicPreview').naturalHeight===1080")
+        with page.expect_download(timeout=15000) as square_download:
+            page.locator("#savePostGraphic").tap()
+        square_file=square_download.value
+        assert square_file.suggested_filename=="asset-log-pro-2026-12-05-square.png"
+        square_png=square_file.path().read_bytes()
+        assert square_png[:8]==bytes.fromhex("89504e470d0a1a0a")
+        assert int.from_bytes(square_png[16:20],"big")==1080 and int.from_bytes(square_png[20:24],"big")==1080
+        page.locator("#graphicLayout").select_option("wide")
+        expect(page.locator("#postGraphicPreview")).to_have_attribute("src",graphic)
         check_page(page, "plan")
         original_gross=page.locator("#gross").input_value()
         page.locator("#gross").fill("7777")
