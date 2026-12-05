@@ -1,3 +1,4 @@
+import {emptyIncome,validateIncome,summarizeIncome,dividendScenario} from './income.mjs';
 import {MAX_BACKUP_BYTES,parseEnvelope,seal,unseal} from './private-storage.mjs';
 import {finite,validAmount,parseAmount,registeredTotal,investmentCapacity,project,hitYear} from './model.mjs';
 const $=id=>document.getElementById(id), yen=v=>finite(v)?Math.round(v).toLocaleString('ja-JP')+'円':'未確認', man=v=>finite(v)?v.toLocaleString('ja-JP',{maximumFractionDigits:2})+'万円':'未確認', sign=v=>finite(v)?(v>0?'+':'')+yen(v):'未確認', pct=v=>finite(v)?v.toFixed(2)+'%':'未確認';
@@ -94,6 +95,58 @@ function renderDividends(ok){
  }
  if(d?.excluded?.length){const detail=el('details');detail.open=!d.rows?.length;detail.append(el('summary','未算出銘柄と理由（'+d.excluded.length+'件）'));for(const r of d.excluded)line(detail,r.symbol,r.reason);box.append(detail);}
 }
+let income=emptyIncome();
+const localDay=()=>{const now=new Date();return [now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');};
+const numberInput=id=>$(id).value.trim()===''||!$(id).validity.valid?null:Number($(id).value);
+$('incomeYear').value=localDay().slice(0,4);$('receiptDate').value=localDay();
+function goalRows(box,value,label){
+ box.replaceChildren();box.append(el('p',label));
+ for(const goal of [1000000,2000000,3000000]){
+  line(box,'年'+goal/10000+'万円（月'+yen(goal/12)+'）',finite(value)?pct(value/goal*100):'未算出');
+  if(finite(value)){const p=el('progress');p.max=goal;p.value=Math.min(value,goal);p.setAttribute('aria-label','年'+goal/10000+'万円への進捗');box.append(p);}
+ }
+}
+function renderIncome(){
+ const d=current()!==null?data?.dividends:null;
+ const val=d?.status==='complete'?d.annual_jpy:d?.status==='partial'?d.covered_annual_jpy:null;
+ for(const id of ['incomeGoals','homeIncomeGoals'])goalRows($(id),val,d?.status==='partial'?'税引前・取得済み分だけの目標進捗':'税引前参考額の目標進捗');
+ const year=$('incomeYear').value,s=summarizeIncome(income.receipts,year),box=$('incomeActual');box.replaceChildren();
+ line(box,year+'年の記録済み税引後配当',yen(s.net));line(box,'記録済み税引前配当',yen(s.gross));
+ line(box,'元本払戻・区分不明（目標から除外）',yen(s.other));
+ for(const [account,net] of s.accounts)line(box,account,yen(net));
+ const exp=numberInput('expenses');line(box,'生活費カバー率（年間支出入力値）',exp!==null&&exp>0&&s.net!==null?pct(s.net/(exp*10000)*100):'未算出');
+ box.append(el('small','年間支出・現金確保額を分母に使用。記録済み分のみ。年途中・未入力分があり得ます。'));
+ const actual=el('div');goalRows(actual,s.net,'税引後・記録済み実績の目標進捗');box.append(actual);
+ const growth=$('incomeGrowth');growth.replaceChildren();
+ if(!s.years.length)growth.append(el('p','入金実績を追加すると年別グラフが表示されます。'));
+ const max=Math.max(1,...s.years.map(x=>x[1]));for(const [y,v] of s.years){line(growth,y+'年（記録分）',yen(v));const p=el('progress');p.max=max;p.value=v;p.setAttribute('aria-label',y+'年の受取額');growth.append(p);}
+ const receipts=$('incomeReceipts');receipts.replaceChildren();
+ for(const [i,r] of income.receipts.entries()){const row=el('div');line(row,r.date+' '+r.symbol+' '+r.account,yen(r.net));const b=el('button','この記録を削除');b.addEventListener('click',()=>{if(confirm('この記録を削除しますか？')){income.receipts.splice(i,1);renderIncome();}});row.append(b);receipts.append(row);}
+ const pub=$('publicCalendar');pub.replaceChildren();pub.append(el('h4','公表履歴（支払日は未公表の場合あり）'));
+ if(!d?.calendar?.length)pub.append(el('p','公表日程未取得'));
+ for(const r of d?.calendar||[])line(pub,r.symbol+' 権利落ち・決算 '+r.ex_date,'支払 '+(r.pay_date||'未確認'));
+ const cal=$('privateCalendar');cal.replaceChildren();cal.append(el('h4','本人入力の予定'));
+ if(!income.schedules.length)cal.append(el('p','予定未登録'));
+ for(const [i,r] of income.schedules.entries()){const row=el('div');line(row,r.symbol,'権利落ち・決算 '+(r.ex||'未入力')+' / 入金 '+(r.pay||'未入力'));const b=el('button','この予定を削除');b.addEventListener('click',()=>{if(confirm('この予定を削除しますか？')){income.schedules.splice(i,1);renderIncome();}});row.append(b);cal.append(row);}
+ const out=$('incomeProjection');out.replaceChildren();
+ const p=dividendScenario(...['simIncome','simYield','simGrowth','simReinvest'].map(numberInput));
+ if(!p)out.append(el('p','開始年間配当と有効な仮定を入力してください。'));else for(const n of [5,10,20])line(out,n+'年後の年間配当試算',yen(p[n]));
+}
+$('addReceipt').addEventListener('click',()=>{
+ try{
+ const r={date:$('receiptDate').value,symbol:$('receiptSymbol').value.trim().toUpperCase(),account:$('receiptAccount').value,kind:$('receiptKind').value,gross:numberInput('receiptGross'),net:numberInput('receiptNet')};
+ if(r.date>localDay()||($('receiptGross').value!==''&&r.gross===null)||!$('receiptDate').validity.valid)throw Error('receipt');
+ if(income.receipts.some(v=>JSON.stringify(v)===JSON.stringify(r))&&!confirm('同じ内容の記録があります。別の入金として追加しますか？'))return;
+ income=validateIncome({receipts:[...income.receipts,r],schedules:income.schedules});$('receiptGross').value='';$('receiptNet').value='';set('incomeStatus','記録を追加しました。設定で暗号化保存してください。');renderIncome();
+ }catch(e){set('incomeStatus','日付・銘柄・金額を確認してください。記録上限は予定と合わせて180件です。');}
+});
+$('addSchedule').addEventListener('click',()=>{
+ try{const r={symbol:$('scheduleSymbol').value.trim().toUpperCase(),ex:$('scheduleEx').value||null,pay:$('schedulePay').value||null};
+ if(income.schedules.some(v=>JSON.stringify(v)===JSON.stringify(r)))throw Error('duplicate');
+ income=validateIncome({receipts:income.receipts,schedules:[...income.schedules,r]});set('scheduleStatus','本人用予定を追加しました。設定で暗号化保存してください。');renderIncome();
+ }catch(e){set('scheduleStatus','日付・銘柄・重複・記録上限を確認してください。');}
+});
+for(const id of ['incomeYear','expenses','simIncome','simYield','simGrowth','simReinvest'])$(id).addEventListener('input',renderIncome);
 function render(){
  const total=current(),ok=total!==null;
  set('total',ok?yen(total):'算出保留');set('status',ok?'公開データを反映':'データ要確認');
@@ -101,7 +154,7 @@ function render(){
  const day=data?.comparisons?.day;set('day',ok&&day?'前日比 '+sign(day.change_jpy)+'（'+pct(day.change_pct)+'）':'前日比 未確認');$('day').className=ok&&finite(day?.change_jpy)?day.change_jpy>=0?'positive':'negative':'muted';
  const goals=$('goals');goals.replaceChildren();for(const target of [1e8,2e8,3e8]){line(goals,target/1e8+'億円',ok?pct(total/target*100):'未確認');if(ok){const p=el('progress');p.max=target;p.value=Math.min(total,target);p.setAttribute('aria-label',target/1e8+'億円への進捗');goals.append(p);}}
  const comps=$('comparisons');comps.replaceChildren();for(const [k,l] of [['day','前日'],['week','先週'],['month','先月'],['ytd','年初来']]){const c=ok?data.comparisons?.[k]:null;line(comps,l,c?sign(c.change_jpy)+' / '+pct(c.change_pct):'未確認');if(c){line(comps,'　総額差 / 概算拠出',sign(c.gross_change_jpy)+' / '+sign(c.cash_flow_jpy));}}
- renderAttribution(ok);renderDividends(ok);
+ renderAttribution(ok);renderDividends(ok);renderIncome();
  const holdings=$('holdings');holdings.replaceChildren();const rows=Array.isArray(data?.holdings)?data.holdings:[];for(const r of [...rows].sort((a,b)=>(b.curr_jpy??-1)-(a.curr_jpy??-1))){line(holdings,r.name+' / '+r.symbol,(r.stale?'旧価格 ':'')+yen(r.curr_jpy)+' · '+pct(r.change_pct)+' · '+(r.curr_date||'日付不明'));}
  if(!rows.length)holdings.append(el('p','保有銘柄データ未取得'));
  const fx=data?.direct_usd_per_yen_jpy;set('fx',ok&&finite(fx)?'ドル円1円変動あたり '+yen(fx):'未確認');
@@ -119,8 +172,8 @@ $('openDividends').addEventListener('click',()=>{document.querySelector('nav but
 for(const id of [...ids,'verified'])$(id).addEventListener('input',()=>{if(id.startsWith('asset'))$('verified').checked=false;updatePlan();});
 $('applyCapacity').addEventListener('click',()=>{const cap=investmentCapacity(parseAmount($('net').value),parseAmount($('expenses').value));if(cap!==null&&cap>=0){$('annual').value=String(cap);updatePlan();}});
 const storageKey='asset-log-pro:private:encrypted:v1';
-function resetPrivate(){for(const id of ids)$(id).value=id==='annual'?'0':id==='rate'?'5':id==='base'?'public':'';$('verified').checked=false;$('passphrase').value='';updatePlan();}
-function restorePrivate(plain){resetPrivate();for(const id of ids)$(id).value=plain.fields[id];$('verified').checked=false;updatePlan();}
+function resetPrivate(){income=emptyIncome();for(const id of ['receiptSymbol','receiptGross','receiptNet','scheduleSymbol','scheduleEx','schedulePay','simIncome'])$(id).value='';$('receiptDate').value=localDay();$('incomeYear').value=localDay().slice(0,4);$('receiptAccount').selectedIndex=0;$('receiptKind').selectedIndex=0;$('simYield').value='3';$('simGrowth').value='2';$('simReinvest').value='100';set('incomeStatus','');set('scheduleStatus','');for(const id of ids)$(id).value=id==='annual'?'0':id==='rate'?'5':id==='base'?'public':'';$('verified').checked=false;$('passphrase').value='';updatePlan();renderIncome();}
+function restorePrivate(plain){resetPrivate();for(const id of ids)$(id).value=plain.fields[id];$('verified').checked=false;income=plain.income??emptyIncome();updatePlan();renderIncome();}
 const storageControls=['save','unlock','lock','clear','exportBackup','importBackup','backupFile','passphrase'];
 let storageBusy=false;
 async function withPass(fn,status='storageStatus'){
@@ -134,7 +187,7 @@ async function withPass(fn,status='storageStatus'){
 }
 $('save').addEventListener('click',()=>withPass(async p=>{
  if(localStorage.getItem(storageKey)&&!confirm('保存済みの暗号化データを上書きしますか？'))return;
- const plain={fields:Object.fromEntries(ids.map(id=>[id,$(id).value])),verified:$('verified').checked};
+ const plain={fields:Object.fromEntries(ids.map(id=>[id,$(id).value])),verified:$('verified').checked,income};
  localStorage.setItem(storageKey,await seal(plain,p,ids));set('storageStatus','暗号化してこの端末に保存しました。');
 }));
 $('unlock').addEventListener('click',()=>withPass(async p=>{
@@ -167,4 +220,4 @@ async function copy(text,isAI=false){if(!text)return;try{await navigator.clipboa
 $('copyPost').addEventListener('click',()=>copy(postText));$('copyAI').addEventListener('click',()=>copy(aiText,true));$('refresh').addEventListener('click',refresh);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refresh();});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
-updatePlan();refresh();
+updatePlan();renderIncome();refresh();
