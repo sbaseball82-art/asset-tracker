@@ -1,0 +1,65 @@
+import {finite,validAmount,parseAmount,registeredTotal,investmentCapacity,project,hitYear} from './model.mjs';
+const $=id=>document.getElementById(id), yen=v=>finite(v)?Math.round(v).toLocaleString('ja-JP')+'円':'未確認', man=v=>finite(v)?v.toLocaleString('ja-JP',{maximumFractionDigits:2})+'万円':'未確認', sign=v=>finite(v)?(v>0?'+':'')+yen(v):'未確認', pct=v=>finite(v)?v.toFixed(2)+'%':'未確認';
+const set=(id,v)=>{$(id).textContent=v;}, el=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
+function line(parent,label,value){const e=el('div');e.className='line';e.append(el('span',label),el('strong',value));parent.append(e);}
+const assetTypes=['現金（手元）','預金','NISA（公開分を除く）','iDeCo（公開分を除く）','企業型DC（公開分を除く）','その他投資（公開分を除く）'];
+assetTypes.forEach((label,i)=>{const l=el('label',label+'（万円）');const inp=el('input');inp.id='asset'+i;inp.type='number';inp.inputMode='decimal';inp.min='0';inp.max='10000000';inp.step='any';inp.placeholder='未登録';l.append(inp);$('assets').append(l);});
+const ids=[...assetTypes.map((_,i)=>'asset'+i),'gross','net','expenses','annual','rate','base'];
+let data=null,postText='',aiText='';
+function current(){return data?.complete===true&&data.status==='ok'&&validAmount(data.total_jpy)?data.total_jpy:null;}
+function updatePlan(){
+ const amount=registeredTotal(current(),assetTypes.map((_,i)=>parseAmount($('asset'+i).value)),$('verified').checked);
+ const entered=assetTypes.filter((_,i)=>parseAmount($('asset'+i).value)!==null).length;
+ set('privateTotal',amount===null?'算出保留':yen(amount));
+ set('privateCoverage',entered+'/'+assetTypes.length+'項目登録済み。未登録資産は含まれません。');
+ const gross=parseAmount($('gross').value),net=parseAmount($('net').value),exp=parseAmount($('expenses').value),cap=investmentCapacity(net,exp);
+ const consistent=gross===null||net===null||net<=gross;
+ set('capacity',!consistent?'入力エラー：手取りが額面を超えています。':cap===null?'年間投資余力：未計算':'年間投資余力：'+man(cap));
+ $('applyCapacity').disabled=!consistent||cap===null||cap<0;
+ const start=$('base').value==='private'?amount:current(),a=parseAmount($('annual').value),r=$('rate').value.trim()===''?null:Number($('rate').value);
+ const out=project(start,a,r),box=$('projection');box.replaceChildren();
+ if(!out){box.append(el('p','有効な開始資産・投資額・利回りを入力してください。'));return;}
+ for(const target of [1e8,2e8,3e8]){const hit=hitYear(out,target);line(box,(target/1e8)+'億円',hit===null?'50年以内未到達':hit===0?'到達済み':hit+'年後');}
+ for(const n of [5,10,20,30])line(box,n+'年後の試算',yen(out[n]));
+}
+function renderChart(){
+ const box=$('chart');box.replaceChildren();
+ const h=(Array.isArray(data?.history)?data.history:[]).filter(x=>x.complete===true&&x.stale===false&&finite(x.total_jpy)&&typeof x.date==='string').sort((a,b)=>a.date.localeCompare(b.date)).slice(-90);
+ if(h.length<2){set('chartCaption','検証済み履歴が不足しています。');return;}
+ const vs=h.map(x=>x.total_jpy),lo=Math.min(...vs),hi=Math.max(...vs),span=hi-lo||1,dates=h.map(x=>Date.parse(x.date)),duration=dates.at(-1)-dates[0]||1;
+ const svg=(tag,attrs)=>{const e=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);return e;};
+ for(let i=1;i<=3;i++)box.append(svg('line',{x1:0,x2:320,y1:i*25,y2:i*25,stroke:'#26374d'}));
+ // Do not draw a line across missing or stale dates.
+ for(let i=1;i<h.length;i++){if(dates[i]-dates[i-1]!==86400000)continue;const xy=j=>[(dates[j]-dates[0])/duration*310+5,90-(vs[j]-lo)/span*80];const [x1,y1]=xy(i-1),[x2,y2]=xy(i);box.append(svg('line',{x1,y1,x2,y2,stroke:'#51d1d0','stroke-width':2.5}));}
+ set('chartCaption',h[0].date+' ～ '+h.at(-1).date+' ／ 最小 '+yen(lo)+'・最大 '+yen(hi)+'（欠損日は線を接続しません）');
+}
+function render(){
+ const total=current(),raw=data?.total_jpy,ok=total!==null;
+ set('total',ok?yen(total):'算出保留');set('status',ok?'公開データを反映':'データ要確認');
+ set('asof','取得日時 '+(data?.updated_at||'不明'));set('quality',data?.status==='degraded'?'旧価格等を含むため算出保留':data?.complete===false?'価格不足':data?'価格基準日・更新日時をご確認ください。':'公開データ未取得');
+ const day=data?.comparisons?.day;set('day',ok&&day?'前日比 '+sign(day.change_jpy)+'（'+pct(day.change_pct)+'）':'前日比 未確認');$('day').className=ok&&finite(day?.change_jpy)?day.change_jpy>=0?'positive':'negative':'muted';
+ const goals=$('goals');goals.replaceChildren();for(const target of [1e8,2e8,3e8]){line(goals,target/1e8+'億円',ok?pct(total/target*100):'未確認');if(ok){const p=el('progress');p.max=target;p.value=Math.min(total,target);p.setAttribute('aria-label',target/1e8+'億円への進捗');goals.append(p);}}
+ const comps=$('comparisons');comps.replaceChildren();for(const [k,l] of [['day','前日'],['week','先週'],['month','先月'],['ytd','年初来']]){const c=ok?data.comparisons?.[k]:null;line(comps,l,c?sign(c.change_jpy)+' / '+pct(c.change_pct):'未確認');if(c){line(comps,'　総額差 / 概算拠出',sign(c.gross_change_jpy)+' / '+sign(c.cash_flow_jpy));}}
+ const holdings=$('holdings');holdings.replaceChildren();const rows=Array.isArray(data?.holdings)?data.holdings:[];for(const r of [...rows].sort((a,b)=>(b.curr_jpy??-1)-(a.curr_jpy??-1))){line(holdings,r.name+' / '+r.symbol,(r.stale?'旧価格 ':'')+yen(r.curr_jpy)+' · '+pct(r.change_pct)+' · '+(r.curr_date||'日付不明'));}
+ if(!rows.length)holdings.append(el('p','保有銘柄データ未取得'));
+ const fx=data?.direct_usd_per_yen_jpy;set('fx',ok&&finite(fx)?'ドル円1円変動あたり '+yen(fx):'未確認');
+ const brief=$('brief');brief.replaceChildren();
+ if(ok){brief.append(el('p','公開投資資産は'+yen(total)+'です。'));if(finite(day?.change_jpy))brief.append(el('p','前日比（概算拠出調整後）は'+sign(day.change_jpy)+'。'));const top=[...rows].filter(r=>finite(r.change_pct)&&!r.stale&&!r.missing).sort((a,b)=>Math.abs(b.change_pct)-Math.abs(a.change_pct))[0];if(top)brief.append(el('p','現地通貨建て価格の絶対変動率が最大の保有商品：'+top.name+' '+pct(top.change_pct)+'（資産寄与額とは異なります）。'));}else brief.append(el('p','正常な公開データが未取得のため分析を保留します。'));
+ postText=ok&&finite(day?.change_jpy)?'公開投資資産：'+yen(total)+'\n前日比：'+sign(day.change_jpy)+'（'+pct(day.change_pct)+'）\n基準：'+(data.date||'未確認')+'。数量変化による推定拠出を除いた概算。\n※公表データからの概算\n※記録・情報共有目的であり投資助言ではありません':'';
+ aiText=ok?'次の公開データを分析してください。取得できない数値は推測せず、事実と仮定を分け、売買推奨はしないでください。\n'+JSON.stringify({date:data.date,total_jpy:total,comparisons:data.comparisons,holdings:rows}):'';
+ set('post',postText||'確認できる前日比データがないため投稿案を生成しません。');$('copyPost').disabled=!postText;$('copyAI').disabled=!aiText;
+ renderChart();updatePlan();
+}
+async function refresh(){try{const r=await fetch('./data/portfolio.json',{cache:'no-store'});if(!r.ok)throw Error('HTTP');const next=await r.json();if(next.schema_version!==1)throw Error('schema');data=next;render();}catch(e){data=null;render();set('status','取得失敗・要確認');}}
+for(const b of document.querySelectorAll('nav button'))b.addEventListener('click',()=>{for(const s of document.querySelectorAll('main>section'))s.hidden=s.id!==b.dataset.tab;for(const n of document.querySelectorAll('nav button'))n.removeAttribute('aria-current');b.setAttribute('aria-current','page');window.scrollTo(0,0);});
+for(const id of [...ids,'verified'])$(id).addEventListener('input',updatePlan);
+$('applyCapacity').addEventListener('click',()=>{const cap=investmentCapacity(parseAmount($('net').value),parseAmount($('expenses').value));if(cap!==null&&cap>=0){$('annual').value=String(cap);updatePlan();}});
+const storageKey='asset-log-pro:private:v1';
+$('save').addEventListener('click',()=>{try{localStorage.setItem(storageKey,JSON.stringify({fields:Object.fromEntries(ids.map(id=>[id,$(id).value])),verified:$('verified').checked}));set('storageStatus','この端末に保存しました（平文）。');}catch(e){set('storageStatus','保存できませんでした。');}});
+$('clear').addEventListener('click',()=>{if(!confirm('端末内の保存データと入力を消去しますか？'))return;try{localStorage.removeItem(storageKey);for(const id of ids)$(id).value=id==='annual'?'0':id==='rate'?'5':id==='base'?'public':'';$('verified').checked=false;updatePlan();set('storageStatus','消去しました。');}catch(e){set('storageStatus','保存データの消去に失敗しました。');}});
+try{const saved=JSON.parse(localStorage.getItem(storageKey)||'null');if(saved?.fields){for(const id of ids)if(typeof saved.fields[id]==='string')$(id).value=saved.fields[id];$('verified').checked=saved.verified===true;}}catch(e){set('storageStatus','保存データを読み込めませんでした。');}
+async function copy(text){if(!text)return;try{await navigator.clipboard.writeText(text);set('copyStatus','コピーしました。');}catch(e){set('copyStatus','コピーできませんでした。文章を選択してコピーしてください。');}}
+$('copyPost').addEventListener('click',()=>copy(postText));$('copyAI').addEventListener('click',()=>copy(aiText));$('refresh').addEventListener('click',refresh);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refresh();});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+updatePlan();refresh();
