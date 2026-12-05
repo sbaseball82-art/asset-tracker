@@ -1,4 +1,4 @@
-import {groupedValues,donut,ring,linePlot,monthlyBars,allocationPercent} from './charts.mjs';
+import {groupedValues,donut,ring,linePlot,monthlyBars,allocationPercent,postGraphic} from './charts.mjs';
 import {emptyIncome,validateIncome,summarizeIncome,dividendScenario} from './income.mjs';
 import {MAX_BACKUP_BYTES,parseEnvelope,seal,unseal} from './private-storage.mjs';
 import {finite,validAmount,parseAmount,registeredTotal,investmentCapacity,project,hitYear,instrumentLabel,allocationGroups,historyWindow,historyStats,balanceDrawdown,allocationConcentration,morningBrief} from './model.mjs';
@@ -8,7 +8,7 @@ function line(parent,label,value){const e=el('div');e.className='line';e.append(
 const assetTypes=['現金（手元）','預金','NISA（公開分を除く）','iDeCo（公開分を除く）','企業型DC（公開分を除く）','その他投資（公開分を除く）'];
 assetTypes.forEach((label,i)=>{const l=el('label',label+'（万円）');const inp=el('input');inp.id='asset'+i;inp.type='number';inp.inputMode='decimal';inp.min='0';inp.max='10000000';inp.step='any';inp.placeholder='未登録';l.append(inp);$('assets').append(l);});
 const ids=[...assetTypes.map((_,i)=>'asset'+i),'gross','net','expenses','annual','rate','base'];
-let data=null,postText='',aiText='',refreshId=0;
+let data=null,postText='',aiText='',refreshId=0,graphicURL=null,graphicDate=null;
 function snapshotFresh(){const stamp=Date.parse(data?.updated_at||'');const age=Date.now()-stamp;return Number.isFinite(age)&&age>=-3600000&&age<=4*86400000;}
 function current(){return data?.complete===true&&data.status==='ok'&&snapshotFresh()&&validAmount(data.total_jpy)?data.total_jpy:null;}
 function updatePlan(){
@@ -221,6 +221,7 @@ function render(){
  const fx=data?.direct_usd_per_yen_jpy;set('fx',ok&&finite(fx)?'ドル円1円変動あたり '+yen(fx):'未確認');
  const brief=$('brief');brief.replaceChildren();
  const report=ok?morningBrief(data):null;
+ renderPostGraphic(report);
  if(report){
   line(brief,'公開投資資産',yen(report.total_jpy));
   for(const [key,label] of [['day','前日'],['week','週間'],['month','月間']]){
@@ -297,6 +298,20 @@ $('importBackup').addEventListener('click',()=>{
   localStorage.setItem(storageKey,JSON.stringify(envelope));restorePrivate(plain);$('backupFile').value='';
   set('backupStatus','バックアップから復元しました。追加資産の重複確認を再実施してください。');
  },'backupStatus');
+});
+function renderPostGraphic(report){
+ graphicURL=null;graphicDate=null;const img=$('postGraphicPreview');img.hidden=true;img.removeAttribute('src');$('savePostGraphic').disabled=true;
+ set('graphicStatus','正常な公開データを取得できた場合のみ作成します。');
+ if(!report)return;
+ try{const url=postGraphic(document.createElement('canvas'),report);if(!url||!url.startsWith('data:image/png;base64,'))return;
+  graphicURL=url;graphicDate=report.date;img.src=url;img.alt='公開投資資産レポート '+report.date+' '+yen(report.total_jpy)+'。詳細数値は朝の資産レポートに記載。';img.hidden=false;
+  $('savePostGraphic').disabled=false;set('graphicStatus','画像を確認してPNGを保存できます。');
+ }catch(e){set('graphicStatus','画像を作成できませんでした。');}
+}
+$('savePostGraphic').addEventListener('click',()=>{
+ if(!graphicURL||!graphicDate||current()===null)return;
+ const a=el('a');a.href=graphicURL;a.download='asset-log-pro-'+graphicDate+'.png';document.body.append(a);a.click();a.remove();
+ set('graphicStatus','保存を開始しました。保存先を確認してください。iPhoneでは画像の長押し保存もお試しください。');
 });
 async function copy(text,isAI=false){if(!text)return;try{await navigator.clipboard.writeText(text);set('copyStatus','コピーしました。');}catch(e){if(isAI){$('aiFallback').hidden=false;$('aiFallback').open=true;$('aiManual').focus();$('aiManual').select();}set('copyStatus','コピーできませんでした。文章を選択してコピーしてください。');}}
 $('copyPost').addEventListener('click',()=>copy(postText));$('copyAI').addEventListener('click',()=>copy(aiText,true));$('refresh').addEventListener('click',refresh);
