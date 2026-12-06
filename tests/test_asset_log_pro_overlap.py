@@ -24,3 +24,12 @@ class OverlapTest(unittest.TestCase):
         self.assertEqual(d["company_top30"][0]["route_count"],1)
         self.assertEqual(d["overlap_company_count"],0)
         self.assertEqual(d["product_pairs"],[])
+
+    def test_rounding_reconciles(self):
+        funds=[Fund("A","A","etf",49.8),Fund("B","B","etf",49.8)]
+        items=tuple(Constituent("T"+str(i),1,sector="Technology") for i in range(100))
+        cons={f.id:FundConstituents(f.id,items) for f in funds}
+        d=overlap_analysis(look_through(funds,cons,99.6),cons)
+        self.assertEqual(d["overlap_amount_jpy"],99.6)
+        self.assertEqual(d["sector_overlap"][0]["overlap_jpy"],99.6)
+        self.assertEqual(d["product_pairs"][0]["matched_amount_jpy"],49.8)
