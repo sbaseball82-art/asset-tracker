@@ -241,9 +241,11 @@ function renderLookthrough(ok){
  const ranking=(title,rows,key)=>{
  const d=el('details');d.open=true;d.append(el('summary',title));
  rows.slice(0,30).forEach((x,i)=>{const item=el('details');item.append(el('summary',(i+1)+'. '+String(x[key])+' ／ '+yen(x.amount_jpy)+' · '+pct(x.amount_jpy/r.total_jpy*100)));
- for(const v of (Array.isArray(x.via)?x.via:[]))if(amount(v.amount_jpy))line(item,displaySymbol(v.symbol),yen(v.amount_jpy));d.append(item);});box.append(d);};
+ for(const v of x.via){line(item,displaySymbol(v.symbol),yen(v.amount_jpy));if(x.amount_jpy>0){const p=el('progress');p.max=x.amount_jpy;p.value=Math.min(v.amount_jpy,x.amount_jpy);p.setAttribute('aria-label',displaySymbol(v.symbol)+'の保有経路金額比率');item.append(p);}}d.append(item);});box.append(d);};
  ranking('銘柄別TOP30',r.positions,'ticker');ranking('企業別TOP30',o.company_top30,'company_key');ranking('重複保有企業TOP30',o.overlap_top30,'company_key');
  box.append(el('h3','セクター別配分'));
+ const chartEntries=[...o.sector_overlap.map(x=>[x.name,x.amount_jpy]),['未カバー',r.uncovered_jpy],['未取得',r.unresolved_jpy],['対象外',r.excluded_jpy]].filter(x=>x[1]>0);
+ donut(box,chartEntries,'公開総資産の実質セクター配分（未分解含む）','公開総資産');
  for(const x of o.sector_overlap){line(box,String(x.name),yen(x.amount_jpy)+' · '+pct(x.amount_jpy/r.total_jpy*100));const p=el('progress');p.max=r.total_jpy;p.value=x.amount_jpy;p.setAttribute('aria-label',String(x.name)+'の総資産比率');box.append(p);if(amount(x.overlap_jpy))line(box,'うち重複企業への投資',yen(x.overlap_jpy));}
  box.append(el('h3','商品間重複'));line(box,'複数経路の企業への全投資額',yen(o.overlap_amount_jpy));
  for(const x of o.product_pairs)line(box,x.symbols.map(displaySymbol).join(' × '),x.shared_company_count+'社 ／ '+yen(x.matched_amount_jpy));
