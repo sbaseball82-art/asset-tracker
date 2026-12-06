@@ -279,6 +279,8 @@ def run(browser_type, name, device, url, out, source, full=False):
         page.locator("#refresh").tap()
         check_page(page,"analysis")
         expect(page.locator("#lookthroughResults")).to_contain_text("企業別TOP30")
+        expect(page.locator("#lookthroughResults .viz-donut")).to_be_visible()
+        expect(page.locator("#lookthroughResults .viz-legend")).to_contain_text("情報技術")
         for kind in ("pair","via","source","sector","overlap"):
             bad=copy.deepcopy(report)
             if kind=="pair":bad["overlap"]["product_pairs"]=[None]
