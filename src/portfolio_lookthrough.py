@@ -3,6 +3,7 @@ Feed is explicit reviewed issuer equity holdings, not a scraped page date.
 Amounts are estimates, proxy allocations are disclosed, share classes remain distinct.
 """
 from datetime import date
+from src.portfolio_overlap import overlap_analysis
 from math import isfinite
 from urllib.parse import urlparse
 from src.lookthrough.compute import Fund, Constituent, FundConstituents, look_through, normalize_ticker, POLICY_EXCLUDED
@@ -142,5 +143,5 @@ def build_lookthrough(public, feed=None):
         "covered_jpy":round(result.attributed_jpy,2),"uncovered_jpy":round(result.uncovered_jpy,2),"unresolved_jpy":round(result.unresolved_jpy,2),"excluded_jpy":round(result.excluded_jpy,2),
         "coverage_pct":round(coverage,6),"effective_coverage_pct":round(effective,6),"mixed_price_dates":mixed_dates,"holdings":[{"symbol":f.id,"value_jpy":f.value_jpy,"price_date":price_dates[f.id]} for f in funds],
         "unresolved":[{"symbol":u.fund_id,"value_jpy":u.value_jpy,"reason":u.reason} for u in result.unresolved],"excluded":[{"symbol":e.fund_id,"value_jpy":e.value_jpy,"reason":e.reason} for e in result.excluded],
-        "sources":sources,"positions":positions,"sectors":[{"name":k,"amount_jpy":round(v,2)} for k,v in sorted(sectors.items(),key=lambda x:-x[1])],
+        "sources":sources,"positions":positions,"overlap":overlap_analysis(result,cons) if show else None,"sectors":[{"name":k,"amount_jpy":round(v,2)} for k,v in sorted(sectors.items(),key=lambda x:-x[1])],
         "note":"商品評価額×公表組入比率の概算。直接保有を含む。別株式クラスは別銘柄。代用ETF・指数を含む場合あり。"}
