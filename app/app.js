@@ -222,7 +222,21 @@ function renderLookthrough(ok){
  const lists=[r.positions,o.company_top30,o.overlap_top30,o.sector_overlap,o.product_pairs];
  if(!lists.every(Array.isArray)||!amount(o.overlap_amount_jpy)||o.overlap_amount_jpy>r.covered_jpy+.03)return;
  const validRow=x=>x&&amount(x.amount_jpy)&&x.amount_jpy<=r.covered_jpy+.03;
- if(!lists.slice(0,4).every(a=>a.every(validRow))||!o.product_pairs.every(x=>Array.isArray(x.symbols)&&x.symbols.length===2&&amount(x.matched_amount_jpy)&&Number.isInteger(x.shared_company_count)&&x.shared_company_count>=0))return;
+ const object=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
+ const label=x=>typeof x==='string'&&x.length>0&&x.length<=240;
+ const rankingValid=(rows,key)=>rows.length<=30&&rows.every(x=>validRow(x)&&label(x[key])&&Array.isArray(x.via)&&x.via.every(v=>object(v)&&label(v.symbol)&&amount(v.amount_jpy)));
+ const sectors=o.sector_overlap;
+ const sum=(rows,key)=>rows.reduce((a,x)=>a+x[key],0);
+ const tolerance=.005*(sectors.length+1)+1e-7;
+ if(!rankingValid(r.positions,'ticker')||!rankingValid(o.company_top30,'company_key')||!rankingValid(o.overlap_top30,'company_key')||
+ !sectors.every(x=>validRow(x)&&label(x.name)&&amount(x.overlap_jpy)&&x.overlap_jpy<=x.amount_jpy)||
+ new Set(sectors.map(x=>x.name)).size!==sectors.length||
+ Math.abs(sum(sectors,'amount_jpy')-r.covered_jpy)>tolerance||
+ Math.abs(sum(sectors,'overlap_jpy')-o.overlap_amount_jpy)>tolerance||
+ !o.product_pairs.every(x=>object(x)&&Array.isArray(x.symbols)&&x.symbols.length===2&&x.symbols.every(label)&&amount(x.matched_amount_jpy)&&Number.isInteger(x.shared_company_count)&&x.shared_company_count>=0)||
+ !object(r.sources)||!Object.values(r.sources).every(v=>object(v)&&label(v.as_of)&&(v.proxy===null||label(v.proxy)))){
+ status.append(el('p','構成データの内訳が不整合のため表示を保留します。'));return;}
+
  status.append(el('p',r.status==='warning'?'一部未カバーの概算です。':'取得条件を満たした概算です。'));
  const ranking=(title,rows,key)=>{
  const d=el('details');d.open=true;d.append(el('summary',title));
@@ -244,7 +258,7 @@ function render(){
  const quick=$('homeComparisons');quick.replaceChildren();for(const [key,label] of [['week','週間・概算拠出調整後'],['month','月間・概算拠出調整後']]){const item=el('div'),value=ok?data.comparisons?.[key]:null;const amount=el('strong',value?sign(value.change_jpy):'未確認');if(finite(value?.change_jpy))amount.className=value.change_jpy>=0?'positive':'negative';item.append(el('small',label),amount,el('small',pct(value?.change_pct)));quick.append(item);}
  const goals=$('goals');goals.replaceChildren();const rings=el('div');rings.className='viz-rings';for(const target of [1e8,2e8,3e8])ring(rings,ok?total:null,target,target/1e8+'億円',ok?'残り '+yen(Math.max(0,target-total)):'未確認');goals.append(rings);
  const comps=$('comparisons');comps.replaceChildren();for(const [k,l] of [['day','前日'],['week','先週'],['month','先月'],['ytd','年初来']]){const c=ok?data.comparisons?.[k]:null;line(comps,l,c?sign(c.change_jpy)+' / '+pct(c.change_pct):'未確認');if(c){line(comps,'　総額差 / 概算拠出',sign(c.gross_change_jpy)+' / '+sign(c.cash_flow_jpy));}}
- renderAttribution(ok);renderDividends(ok);renderIncome();renderLookthrough(ok);
+ renderAttribution(ok);renderDividends(ok);renderIncome();try{renderLookthrough(ok);}catch(e){$('lookthroughResults').replaceChildren();set('lookthroughStatus','構成データの表示を保留します。');}
  const holdings=$('holdings');holdings.replaceChildren();const rows=Array.isArray(data?.holdings)?data.holdings:[];for(const r of [...rows].sort((a,b)=>(b.curr_jpy??-1)-(a.curr_jpy??-1))){line(holdings,r.category==='fund'?(displaySymbol(r.symbol)===r.name?r.name:displaySymbol(r.symbol)+' / '+r.name):r.symbol+' / '+r.name,(r.stale?'旧価格 ':'')+yen(r.curr_jpy)+' · '+pct(r.change_pct)+' · '+(r.curr_date||'日付不明'));}
  renderAllocation(ok,total,rows);renderRisk(ok,total,rows);
  if(!rows.length)holdings.append(el('p','保有銘柄データ未取得'));
