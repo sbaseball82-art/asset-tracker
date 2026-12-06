@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-12-05T12:13:56.313776+09:00",
-  "date": "2026-12-05",
-  "price_data_updated_at": "2026-12-05T12:13:38.550481+09:00",
+  "updated_at": "2026-12-06T11:53:46.976092+09:00",
+  "date": "2026-12-06",
+  "price_data_updated_at": "2026-12-06T11:53:32.196544+09:00",
   "usdjpy": 160.935,
   "fx": {
     "rate": 160.935,
@@ -16,35 +16,35 @@
   "complete": true,
   "status": "ok",
   "warnings": [],
-  "day_change_jpy": -75779,
-  "day_change_pct": -0.21,
+  "day_change_jpy": 0,
+  "day_change_pct": 0.0,
   "comparisons": {
     "day": {
-      "base_date": "2026-12-04",
-      "base_jpy": 36749251,
-      "change_jpy": -75779,
-      "change_pct": -0.21,
-      "gross_change_jpy": -75779,
+      "base_date": "2026-12-05",
+      "base_jpy": 36673472,
+      "change_jpy": 0,
+      "change_pct": 0.0,
+      "gross_change_jpy": 0,
       "cash_flow_jpy": 0,
       "method": "quantity_change_at_current_price_estimate",
       "note": "数量差を当日価格で評価した概算。実際の入出金・配当・税手数料は未反映"
     },
     "week": {
-      "base_date": "2026-11-28",
-      "base_jpy": 35239036,
-      "change_jpy": 1335956,
-      "change_pct": 3.79,
-      "gross_change_jpy": 1434436,
+      "base_date": "2026-11-29",
+      "base_jpy": 35275854,
+      "change_jpy": 1299138,
+      "change_pct": 3.68,
+      "gross_change_jpy": 1397618,
       "cash_flow_jpy": 98480,
       "method": "quantity_change_at_current_price_estimate",
       "note": "数量差を当日価格で評価した概算。実際の入出金・配当・税手数料は未反映"
     },
     "month": {
-      "base_date": "2026-11-05",
-      "base_jpy": 36047170,
-      "change_jpy": 527822,
-      "change_pct": 1.46,
-      "gross_change_jpy": 626302,
+      "base_date": "2026-11-06",
+      "base_jpy": 36484007,
+      "change_jpy": 90985,
+      "change_pct": 0.25,
+      "gross_change_jpy": 189465,
       "cash_flow_jpy": 98480,
       "method": "quantity_change_at_current_price_estimate",
       "note": "数量差を当日価格で評価した概算。実際の入出金・配当・税手数料は未反映"
@@ -3451,6 +3451,15 @@
       "complete": true,
       "stale": false,
       "cash_flow_method": "quantity_change_at_current_price_estimate"
+    },
+    {
+      "date": "2026-12-06",
+      "total_jpy": 36673472,
+      "usdjpy": 160.935,
+      "cash_flow_jpy": 0,
+      "complete": true,
+      "stale": false,
+      "cash_flow_method": "quantity_change_at_current_price_estimate"
     }
   ],
   "legacy_history": [
@@ -4524,6 +4533,14 @@
     },
     {
       "date": "2026-12-05",
+      "total_jpy": 34321166,
+      "usdjpy": 160.935,
+      "cash_flow_jpy": 0,
+      "complete": true,
+      "stale": false
+    },
+    {
+      "date": "2026-12-06",
       "total_jpy": 34321166,
       "usdjpy": 160.935,
       "cash_flow_jpy": 0,

@@ -1,6 +1,6 @@
 {
-  "updated_at": "2026-12-05T12:13:38.550481+09:00",
-  "date": "2026-12-05",
+  "updated_at": "2026-12-06T11:53:32.196544+09:00",
+  "date": "2026-12-06",
   "usdjpy": 160.935,
   "fx": {
     "rate": 160.935,
@@ -14,35 +14,35 @@
   "status": "ok",
   "warnings": [],
   "total_jpy": 34321166,
-  "day_change_jpy": -254261,
-  "day_change_pct": -0.74,
+  "day_change_jpy": 0,
+  "day_change_pct": 0.0,
   "comparisons": {
     "day": {
-      "base_date": "2026-12-04",
-      "base_jpy": 34575427,
-      "change_jpy": -254261,
-      "change_pct": -0.74,
-      "gross_change_jpy": -254261,
+      "base_date": "2026-12-05",
+      "base_jpy": 34321166,
+      "change_jpy": 0,
+      "change_pct": 0.0,
+      "gross_change_jpy": 0,
       "cash_flow_jpy": 0,
       "method": "quantity_change_at_current_price_estimate",
       "note": "数量差を当日価格で評価した概算。実際の入出金・配当・税手数料は未反映"
     },
     "week": {
-      "base_date": "2026-11-28",
-      "base_jpy": 33417282,
-      "change_jpy": 805404,
-      "change_pct": 2.41,
-      "gross_change_jpy": 903884,
+      "base_date": "2026-11-29",
+      "base_jpy": 33451424,
+      "change_jpy": 771262,
+      "change_pct": 2.31,
+      "gross_change_jpy": 869742,
       "cash_flow_jpy": 98480,
       "method": "quantity_change_at_current_price_estimate",
       "note": "数量差を当日価格で評価した概算。実際の入出金・配当・税手数料は未反映"
     },
     "month": {
-      "base_date": "2026-11-05",
-      "base_jpy": 34386232,
-      "change_jpy": -163546,
-      "change_pct": -0.48,
-      "gross_change_jpy": -65066,
+      "base_date": "2026-11-06",
+      "base_jpy": 34808628,
+      "change_jpy": -585942,
+      "change_pct": -1.68,
+      "gross_change_jpy": -487462,
       "cash_flow_jpy": 98480,
       "method": "quantity_change_at_current_price_estimate",
       "note": "数量差を当日価格で評価した概算。実際の入出金・配当・税手数料は未反映"
@@ -4189,6 +4189,14 @@
     },
     {
       "date": "2026-12-05",
+      "total_jpy": 34321166,
+      "usdjpy": 160.935,
+      "cash_flow_jpy": 0,
+      "complete": true,
+      "stale": false
+    },
+    {
+      "date": "2026-12-06",
       "total_jpy": 34321166,
       "usdjpy": 160.935,
       "cash_flow_jpy": 0,
