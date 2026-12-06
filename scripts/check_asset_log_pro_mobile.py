@@ -267,6 +267,30 @@ def run(browser_type, name, device, url, out, source, full=False):
         assert json.loads(page.evaluate("(key)=>localStorage.getItem(key)", KEY))==json.loads(encrypted)
         page.locator("#clear").tap()
         assert page.evaluate("(key)=>localStorage.getItem(key)", KEY) is None
+        # Synthetic lookthrough: malformed optional data must not erase the public total.
+        import copy
+        row={"ticker":"TEST","company_key":"TEST","amount_jpy":30000000,"via":[{"symbol":"TEST","amount_jpy":30000000}]}
+        report={"schema_version":1,"is_sample":False,"date":FIXTURE["date"],"total_jpy":30000000,
+                "covered_jpy":30000000,"uncovered_jpy":0,"unresolved_jpy":0,"excluded_jpy":0,
+                "status":"ready","mixed_price_dates":False,"positions":[row],"sources":{"TEST":{"as_of":FIXTURE["date"],"proxy":None}},
+                "overlap":{"company_top30":[row],"overlap_top30":[],"overlap_amount_jpy":0,
+                "sector_overlap":[{"name":"情報技術","amount_jpy":30000000,"overlap_jpy":0}],"product_pairs":[]}}
+        source.write_text(json.dumps({**FIXTURE,"lookthrough":report},ensure_ascii=False),encoding="utf-8")
+        page.locator("#refresh").tap()
+        check_page(page,"analysis")
+        expect(page.locator("#lookthroughResults")).to_contain_text("企業別TOP30")
+        for kind in ("pair","via","source","sector","overlap"):
+            bad=copy.deepcopy(report)
+            if kind=="pair":bad["overlap"]["product_pairs"]=[None]
+            elif kind=="via":bad["positions"][0]["via"]=[None]
+            elif kind=="source":bad["sources"]["TEST"]=None
+            elif kind=="sector":bad["overlap"]["sector_overlap"].append({"name":"金融","amount_jpy":30000000,"overlap_jpy":0})
+            else:bad["overlap"]["sector_overlap"][0]["overlap_jpy"]=30000001
+            source.write_text(json.dumps({**FIXTURE,"lookthrough":bad},ensure_ascii=False),encoding="utf-8")
+            page.locator("#refresh").tap()
+            expect(page.locator("#lookthroughStatus")).to_contain_text("表示を保留")
+            expect(page.locator("#lookthroughResults")).to_be_empty()
+            expect(page.locator("#total")).to_have_text("30,000,000円")
         # Valid snapshot, but no usable dividend rows: preserve diagnostics.
         source.write_text(json.dumps({**FIXTURE,"dividends":{"status":"unavailable","rows":[],"excluded":[{"symbol":"TEST","reason":"期間欠損"}]}},ensure_ascii=False),encoding="utf-8")
         page.locator("#refresh").tap()
