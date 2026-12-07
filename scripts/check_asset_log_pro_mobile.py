@@ -304,6 +304,9 @@ def run(browser_type, name, device, url, out, source, full=False):
         page.locator("#refresh").tap()
         check_page(page,"analysis")
         expect(page.locator("#lookthroughResults")).to_contain_text("企業別TOP30")
+        expect(page.locator("#companyExposureChart progress")).to_have_count(1)
+        expect(page.locator("#companyExposureChart progress")).to_have_attribute("aria-label","TESTの公開総資産比率")
+        expect(page.locator("#companyExposureChart")).to_contain_text("30,000,000円")
         expect(page.locator("#lookthroughResults .viz-donut")).to_be_visible()
         expect(page.locator("#lookthroughResults .viz-legend")).to_contain_text("情報技術")
         partial=copy.deepcopy(report)
@@ -315,6 +318,7 @@ def run(browser_type, name, device, url, out, source, full=False):
         expect(page.locator("#lookthroughResults .viz-donut")).to_be_visible()
         expect(page.locator("#lookthroughResults .viz-legend")).to_contain_text("未取得")
         expect(page.locator("#lookthroughResults")).not_to_contain_text("企業別TOP30")
+        expect(page.locator("#companyExposureChart")).to_have_count(0)
         partial["sources"]={"29313233":{"as_of":FIXTURE["date"],"proxy":"QQQ"}}
         source.write_text(json.dumps({**FIXTURE,"lookthrough":partial},ensure_ascii=False),encoding="utf-8")
         page.locator("#refresh").tap()

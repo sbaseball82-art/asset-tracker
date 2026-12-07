@@ -253,6 +253,10 @@ function renderLookthrough(ok){
  const d=el('details');d.open=true;d.append(el('summary',title));
  rows.slice(0,30).forEach((x,i)=>{const item=el('details');item.append(el('summary',(i+1)+'. '+String(x[key])+' ／ '+yen(x.amount_jpy)+' · '+pct(x.amount_jpy/r.total_jpy*100)));
  for(const v of x.via){line(item,displaySymbol(v.symbol),yen(v.amount_jpy));if(x.amount_jpy>0){const p=el('progress');p.max=x.amount_jpy;p.value=Math.min(v.amount_jpy,x.amount_jpy);p.setAttribute('aria-label',displaySymbol(v.symbol)+'の保有経路金額比率');item.append(p);}}d.append(item);});box.append(d);};
+ box.append(el('h3','企業別保有グラフ（TOP30）'));
+ const companyChart=el('div');companyChart.id='companyExposureChart';
+ for(const x of o.company_top30){line(companyChart,x.company_key,yen(x.amount_jpy)+' · '+pct(x.amount_jpy/r.total_jpy*100));const p=el('progress');p.max=r.total_jpy;p.value=Math.min(x.amount_jpy,r.total_jpy);p.setAttribute('aria-label',x.company_key+'の公開総資産比率');companyChart.append(p);}
+ box.append(companyChart);
  ranking('銘柄別TOP30',r.positions,'ticker');ranking('企業別TOP30',o.company_top30,'company_key');ranking('重複保有企業TOP30',o.overlap_top30,'company_key');
  box.append(el('h3','セクター別配分'));
  const chartEntries=[...o.sector_overlap.map(x=>[x.name,x.amount_jpy]),['未カバー',r.uncovered_jpy],['未取得',r.unresolved_jpy],['対象外',r.excluded_jpy]].filter(x=>x[1]>0);
