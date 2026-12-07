@@ -13,6 +13,21 @@ class LookthroughTest(unittest.TestCase):
         d=build_lookthrough(public([holding("FTNT",10,"stocks"),holding("QQQ",80),holding("DRAM",10)]))
         self.assertEqual(d["status"],"unavailable");self.assertEqual(d["covered_jpy"],10)
         self.assertEqual(d["unresolved_jpy"],80);self.assertEqual(d["excluded_jpy"],10);self.assertEqual(d["positions"],[])
+    def test_partial_sector_allocation_without_rankings(self):
+        f=feed()
+        for row in f["instruments"]["QQQ"]["items"]:
+            row["sector"]="Technology"
+        p=public([holding("QQQ",40),holding("VTI",60)])
+        d=build_lookthrough(p,f)
+        self.assertEqual(d["status"],"unavailable")
+        self.assertEqual(d["positions"],[])
+        self.assertIsNone(d["overlap"])
+        self.assertEqual(d["sectors"],[{"name":"Technology","amount_jpy":40.0}])
+        self.assertEqual(d["unresolved_jpy"],60)
+        p["holdings"][1]["curr_date"]="2026-12-03"
+        d=build_lookthrough(p,f)
+        self.assertTrue(d["mixed_price_dates"])
+        self.assertEqual(d["sectors"],[])
     def test_proxy_and_direct_reconcile(self):
         d=build_lookthrough(public([holding("FTNT",10,"stocks"),holding("QQQ",40),holding("29313233",50,"fund")]),feed())
         self.assertEqual(d["status"],"ready");self.assertEqual(d["coverage_pct"],100)
