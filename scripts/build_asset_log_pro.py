@@ -15,6 +15,7 @@ if str(ROOT) not in sys.path:
 from src.portfolio_attribution import analyze_attribution
 from src.portfolio_dividends import analyze_dividends
 from src.portfolio_lookthrough import build_lookthrough
+from src.reviewed_holdings_feed import load_reviewed_feed
 SHELL = ("index.html", "app.css", "app.js", "model.mjs", "private-storage.mjs", "income.mjs", "charts.mjs", "manifest.webmanifest", "icon.svg", "sw.js")
 COMPARISON_FIELDS = ("base_date", "base_jpy", "change_jpy", "change_pct", "gross_change_jpy", "cash_flow_jpy")
 HOLDING_FIELDS = ("name", "curr_jpy", "change_pct", "curr_date", "stale", "missing")
@@ -83,7 +84,7 @@ def write_icon(path: Path, size: int):
     path.write_bytes(b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",size,size,8,2,0,0,0))+chunk(b"IDAT",zlib.compress(raw))+chunk(b"IEND",b""))
 
 
-def build(source: Path, out: Path, dividends: Path | None = None, holdings_feed: Path | None = None):
+def build(source: Path, out: Path, dividends: Path | None = None, holdings_feed: Path | None = None, reviewed_holdings: Path | None = None):
     out = out.resolve()
     # Never overwrite arbitrary or existing directories.
     if out.exists():
@@ -91,10 +92,13 @@ def build(source: Path, out: Path, dividends: Path | None = None, holdings_feed:
     feed = json.loads(dividends.read_text(encoding="utf-8")) if dividends is not None else None
     if feed is not None and not isinstance(feed, dict):
         raise ValueError("invalid dividend feed")
+    if holdings_feed is not None and reviewed_holdings is not None:
+        raise ValueError('choose one holdings input')
+    reviewed=load_reviewed_feed(reviewed_holdings)
     payload = export_portfolio(json.loads(source.read_text(encoding="utf-8")), feed)
     if payload.get('complete') is True and payload.get('status') == 'ok':
         try:
-            holdings = json.loads(holdings_feed.read_text(encoding='utf-8')) if holdings_feed else None
+            holdings = json.loads(holdings_feed.read_text(encoding='utf-8')) if holdings_feed else reviewed
             payload['lookthrough'] = build_lookthrough(payload, holdings)
         except (ValueError, TypeError, OSError, ArithmeticError):
             payload['lookthrough'] = None
@@ -116,5 +120,6 @@ if __name__ == "__main__":
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--dividends", type=Path, help="explicit verified public distribution feed")
     p.add_argument('--holdings-feed', type=Path, help='explicit reviewed public holdings feed')
+    p.add_argument('--reviewed-holdings', type=Path, help='pinned reviewed issuer manifest')
     args = p.parse_args()
-    print(build(args.source, args.out, args.dividends, args.holdings_feed))
+    print(build(args.source, args.out, args.dividends, args.holdings_feed, args.reviewed_holdings))

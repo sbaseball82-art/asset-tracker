@@ -11,6 +11,7 @@ ROOT=Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0,str(ROOT))
 from src.portfolio_lookthrough import build_lookthrough
+from src.reviewed_holdings_feed import load_reviewed_feed
 
 def require(ok, message):
     if not ok:
@@ -49,7 +50,7 @@ def rows(obj, keys):
 def reconcile(a,b,tolerance=1):
     require(number(a) and number(b) and abs(a-b)<=tolerance,"public totals do not reconcile")
 
-def validate(d, now, previous=None):
+def validate(d, now, previous=None, holdings_feed=None):
     shape(d,"schema_version attribution dividends date updated_at total_jpy complete status comparisons holdings history direct_usd_per_yen_jpy" + (" lookthrough" if isinstance(d,dict) and "lookthrough" in d else ""))
     require(type(d["schema_version"]) is int and d["schema_version"]==1 and d["complete"] is True and d["status"]=="ok","incomplete public snapshot")
     updated=stamp(d["updated_at"]); asof=day(d["date"])
@@ -136,12 +137,11 @@ def validate(d, now, previous=None):
             require(div["annual_jpy"] is None,"partial dividends presented as complete")
     else:
         require(div["status"]=="unavailable" and div["annual_jpy"] is None and div["covered_annual_jpy"] is None,"unavailable dividends presented as zero")
-    # The current daily publisher has no approved issuer feed. Recompute rather
-    # than trusting arbitrary nested fields or accepting invented constituent data.
-    # An issuer-feed release must add an independently verified input to this gate.
+    # Recompute from the same pinned, independently reviewed issuer input.
+    # With no approved feed, all unresolved exposure remains unresolved.
     if "lookthrough" in d:
         try:
-            expected=build_lookthrough(d)
+            expected=build_lookthrough(d,holdings_feed)
         except (ValueError,TypeError,ArithmeticError):
             expected=None
         require(json.dumps(d["lookthrough"],sort_keys=True,allow_nan=False)==json.dumps(expected,sort_keys=True,allow_nan=False),
@@ -166,11 +166,12 @@ def main():
     p=argparse.ArgumentParser()
     p.add_argument("candidate",type=Path)
     p.add_argument("--previous",type=Path)
+    p.add_argument("--reviewed-holdings",type=Path)
     a=p.parse_args()
     candidate=json.loads(a.candidate.read_text(encoding="utf-8"))
     previous=json.loads(a.previous.read_text(encoding="utf-8")) if a.previous else None
     try:
-        result=validate(candidate,datetime.now(timezone.utc),previous)
+        result=validate(candidate,datetime.now(timezone.utc),previous,load_reviewed_feed(a.reviewed_holdings))
     except (ValueError,TypeError,KeyError,OverflowError):
         raise SystemExit("Public snapshot failed validation; no publication.")
     print(json.dumps(result,ensure_ascii=False))
