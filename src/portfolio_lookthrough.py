@@ -135,7 +135,7 @@ def build_lookthrough(public, feed=None):
             positions.append({"ticker":p.ticker,"name":p.name,"amount_jpy":round(p.amount_jpy,2),"pct_of_total":round(p.pct_of_total,6),
                 "via":[{"symbol":v.fund_id,"amount_jpy":round(v.amount_jpy,2),"weight_pct":v.weight_pct} for v in p.via]})
     sectors={}
-    if show:
+    if not mixed_dates:
         for p in result.positions:
             label=p.sector or "セクター未確認"
             sectors[label]=sectors.get(label,0)+p.amount_jpy
