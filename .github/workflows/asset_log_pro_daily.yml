@@ -35,8 +35,8 @@ jobs:
       - name: Build only verified public data
         run: |
           python scripts/fetch_public_dividends.py --out "$RUNNER_TEMP/dividends.json"
-          python scripts/build_asset_log_pro.py --dividends "$RUNNER_TEMP/dividends.json" --out "$RUNNER_TEMP/public"
-          python scripts/validate_asset_log_pro_daily.py "$RUNNER_TEMP/public/data/portfolio.json"
+          python scripts/build_asset_log_pro.py --dividends "$RUNNER_TEMP/dividends.json" --reviewed-holdings data/reviewed_issuer_holdings.json --out "$RUNNER_TEMP/public"
+          python scripts/validate_asset_log_pro_daily.py "$RUNNER_TEMP/public/data/portfolio.json" --reviewed-holdings data/reviewed_issuer_holdings.json
       - uses: actions/upload-artifact@v4
         with:
           name: public-data-only
@@ -71,7 +71,7 @@ jobs:
           set -eu
           test -f asset-log-pro/index.html
           test -f asset-log-pro/data/portfolio.json
-          python ../validator/scripts/validate_asset_log_pro_daily.py "$RUNNER_TEMP/payload/portfolio.json" --previous asset-log-pro/data/portfolio.json
+          python ../validator/scripts/validate_asset_log_pro_daily.py "$RUNNER_TEMP/payload/portfolio.json" --previous asset-log-pro/data/portfolio.json --reviewed-holdings ../validator/data/reviewed_issuer_holdings.json
           cp "$RUNNER_TEMP/payload/portfolio.json" asset-log-pro/data/portfolio.json
           git add -- asset-log-pro/data/portfolio.json
           if git diff --cached --quiet; then exit 0; fi
