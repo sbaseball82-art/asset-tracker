@@ -218,13 +218,14 @@ function renderLookthrough(ok){
  line(status,'未取得',yen(r.unresolved_jpy));line(status,'未カバー',yen(r.uncovered_jpy));line(status,'対象外',yen(r.excluded_jpy));
  const o=r.overlap;
  const rankingBlocked=!['ready','warning'].includes(r.status)||r.mixed_price_dates!==false||r.unresolved_jpy!==0||r.total_jpy<=r.excluded_jpy||r.covered_jpy/(r.total_jpy-r.excluded_jpy)<.9||!o;
- if(rankingBlocked&&r.mixed_price_dates===false&&Array.isArray(r.sectors)&&r.total_jpy>0){
+ if(rankingBlocked&&r.mixed_price_dates===false&&Array.isArray(r.sectors)&&r.total_jpy>0&&r.sources&&typeof r.sources==='object'&&!Array.isArray(r.sources)&&Object.values(r.sources).every(v=>v&&typeof v.as_of==='string'&&v.as_of.length>0&&(v.proxy===null||(typeof v.proxy==='string'&&v.proxy.length>0)))){
  const rows=r.sectors;
  if(rows.every(x=>x&&typeof x.name==='string'&&x.name.length>0&&x.name.length<=240&&amount(x.amount_jpy)&&x.amount_jpy<=r.covered_jpy+.03)&&
  new Set(rows.map(x=>x.name)).size===rows.length&&Math.abs(rows.reduce((a,x)=>a+x.amount_jpy,0)-r.covered_jpy)<=.005*(rows.length+1)+1e-7){
  box.append(el('h3','セクター別配分（取得済み分）'));
  donut(box,[...rows.map(x=>[x.name,x.amount_jpy]),['未カバー',r.uncovered_jpy],['未取得',r.unresolved_jpy],['対象外',r.excluded_jpy]].filter(x=>x[1]>0),'公開総資産の実質セクター配分（未分解含む）','公開総資産');
  box.append(el('small','取得済み構成比による概算。未取得分のセクターは推定していません。'));
+ const sources=el('details');sources.open=true;sources.append(el('summary','構成比の基準日・代用情報'));for(const [s,v] of Object.entries(r.sources))line(sources,displaySymbol(s),v.as_of+(v.proxy?' ／ 代用 '+v.proxy:''));box.append(sources);
  }
  }
  if(!['ready','warning'].includes(r.status)||r.mixed_price_dates!==false||r.unresolved_jpy!==0||r.total_jpy<=r.excluded_jpy||r.covered_jpy/(r.total_jpy-r.excluded_jpy)<.9||!o){
