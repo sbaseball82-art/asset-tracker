@@ -134,14 +134,11 @@ def build_lookthrough(public, feed=None):
         for p in result.positions[:30]:
             positions.append({"ticker":p.ticker,"name":p.name,"amount_jpy":round(p.amount_jpy,2),"pct_of_total":round(p.pct_of_total,6),
                 "via":[{"symbol":v.fund_id,"amount_jpy":round(v.amount_jpy,2),"weight_pct":v.weight_pct} for v in p.via]})
-    sectors={}
-    if not mixed_dates:
-        for p in result.positions:
-            label=p.sector or "セクター未確認"
-            sectors[label]=sectors.get(label,0)+p.amount_jpy
+    analysis=overlap_analysis(result,cons) if not mixed_dates else None
+    sectors=[{"name":r["name"],"amount_jpy":r["amount_jpy"]} for r in analysis["sector_overlap"]] if analysis else []
     return {"schema_version":1,"is_sample":False,"date":asof.isoformat(),"total_jpy":total,"status":"ready" if show and effective>=95 else "warning" if show else "unavailable",
         "covered_jpy":round(result.attributed_jpy,2),"uncovered_jpy":round(result.uncovered_jpy,2),"unresolved_jpy":round(result.unresolved_jpy,2),"excluded_jpy":round(result.excluded_jpy,2),
         "coverage_pct":round(coverage,6),"effective_coverage_pct":round(effective,6),"mixed_price_dates":mixed_dates,"holdings":[{"symbol":f.id,"value_jpy":f.value_jpy,"price_date":price_dates[f.id]} for f in funds],
         "unresolved":[{"symbol":u.fund_id,"value_jpy":u.value_jpy,"reason":u.reason} for u in result.unresolved],"excluded":[{"symbol":e.fund_id,"value_jpy":e.value_jpy,"reason":e.reason} for e in result.excluded],
-        "sources":sources,"positions":positions,"overlap":overlap_analysis(result,cons) if show else None,"sectors":[{"name":k,"amount_jpy":round(v,2)} for k,v in sorted(sectors.items(),key=lambda x:-x[1])],
+        "sources":sources,"positions":positions,"overlap":analysis if show else None,"sectors":sectors,
         "note":"商品評価額×公表組入比率の概算。直接保有を含む。別株式クラスは別銘柄。代用ETF・指数を含む場合あり。"}
