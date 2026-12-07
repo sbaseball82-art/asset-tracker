@@ -22,12 +22,22 @@ class LookthroughTest(unittest.TestCase):
         self.assertEqual(d["status"],"unavailable")
         self.assertEqual(d["positions"],[])
         self.assertIsNone(d["overlap"])
-        self.assertEqual(d["sectors"],[{"name":"Technology","amount_jpy":40.0}])
+        self.assertEqual(d["sectors"],[{"name":"情報技術","amount_jpy":40.0}])
         self.assertEqual(d["unresolved_jpy"],60)
         p["holdings"][1]["curr_date"]="2026-12-03"
         d=build_lookthrough(p,f)
         self.assertTrue(d["mixed_price_dates"])
         self.assertEqual(d["sectors"],[])
+    def test_partial_conflicting_sectors(self):
+        f=feed()
+        for row in f["instruments"]["QQQ"]["items"]:row["sector"]="Technology"
+        other=copy.deepcopy(f["instruments"]["QQQ"])
+        other.update(instrument="SCHD",source_url="https://www.schwabassetmanagement.com/example")
+        for row in other["items"]:row["sector"]="Energy"
+        f["instruments"]["SCHD"]=other
+        d=build_lookthrough(public([holding("QQQ",50),holding("SCHD",50),holding("VTI",1)]),f)
+        self.assertEqual(d["sectors"],[{"name":"セクター未確認","amount_jpy":100.0}])
+        self.assertIsNone(d["overlap"])
     def test_proxy_and_direct_reconcile(self):
         d=build_lookthrough(public([holding("FTNT",10,"stocks"),holding("QQQ",40),holding("29313233",50,"fund")]),feed())
         self.assertEqual(d["status"],"ready");self.assertEqual(d["coverage_pct"],100)
