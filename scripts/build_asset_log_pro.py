@@ -14,6 +14,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 from src.portfolio_attribution import analyze_attribution
 from src.portfolio_dividends import analyze_dividends
+from src.portfolio_lookthrough import build_lookthrough
 SHELL = ("index.html", "app.css", "app.js", "model.mjs", "private-storage.mjs", "income.mjs", "charts.mjs", "manifest.webmanifest", "icon.svg", "sw.js")
 COMPARISON_FIELDS = ("base_date", "base_jpy", "change_jpy", "change_pct", "gross_change_jpy", "cash_flow_jpy")
 HOLDING_FIELDS = ("name", "curr_jpy", "change_pct", "curr_date", "stale", "missing")
@@ -41,7 +42,14 @@ def export_portfolio(source, dividend_feed=None):
     rows = []
     for category in ("stocks", "etf", "fund"):
         for symbol, row in (source.get(category) or {}).items():
-            rows.append({"category": category, "symbol": str(symbol), **pick(row, HOLDING_FIELDS)})
+            public = pick(row, HOLDING_FIELDS)
+            # Legacy successful ETF/fund records omit these flags. Normalize only
+            # absent keys in a complete healthy upstream snapshot, never null/true.
+            if source.get("complete") is True and source.get("status") == "ok" and isinstance(row, dict):
+                for flag in (("missing",) if category == "etf" else ("stale", "missing") if category == "fund" else ()):
+                    if flag not in row:
+                        public[flag] = False
+            rows.append({"category": category, "symbol": str(symbol), **public})
     return {
         "schema_version": 1,
         "attribution": analyze_attribution(source),
@@ -75,7 +83,7 @@ def write_icon(path: Path, size: int):
     path.write_bytes(b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",size,size,8,2,0,0,0))+chunk(b"IDAT",zlib.compress(raw))+chunk(b"IEND",b""))
 
 
-def build(source: Path, out: Path, dividends: Path | None = None):
+def build(source: Path, out: Path, dividends: Path | None = None, holdings_feed: Path | None = None):
     out = out.resolve()
     # Never overwrite arbitrary or existing directories.
     if out.exists():
@@ -84,6 +92,12 @@ def build(source: Path, out: Path, dividends: Path | None = None):
     if feed is not None and not isinstance(feed, dict):
         raise ValueError("invalid dividend feed")
     payload = export_portfolio(json.loads(source.read_text(encoding="utf-8")), feed)
+    if payload.get('complete') is True and payload.get('status') == 'ok':
+        try:
+            holdings = json.loads(holdings_feed.read_text(encoding='utf-8')) if holdings_feed else None
+            payload['lookthrough'] = build_lookthrough(payload, holdings)
+        except (ValueError, TypeError, OSError, ArithmeticError):
+            payload['lookthrough'] = None
     out.mkdir(parents=True)
     for name in SHELL:
         shutil.copyfile(ROOT / "app" / name, out / name)
@@ -101,5 +115,6 @@ if __name__ == "__main__":
     p.add_argument("--source", type=Path, default=ROOT / "portfolio.json")
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--dividends", type=Path, help="explicit verified public distribution feed")
+    p.add_argument('--holdings-feed', type=Path, help='explicit reviewed public holdings feed')
     args = p.parse_args()
-    print(build(args.source, args.out, args.dividends))
+    print(build(args.source, args.out, args.dividends, args.holdings_feed))
