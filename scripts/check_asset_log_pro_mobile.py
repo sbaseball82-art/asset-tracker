@@ -281,6 +281,19 @@ def run(browser_type, name, device, url, out, source, full=False):
         expect(page.locator("#lookthroughResults")).to_contain_text("企業別TOP30")
         expect(page.locator("#lookthroughResults .viz-donut")).to_be_visible()
         expect(page.locator("#lookthroughResults .viz-legend")).to_contain_text("情報技術")
+        partial=copy.deepcopy(report)
+        partial.update(status="unavailable",covered_jpy=12000000,unresolved_jpy=18000000,
+                       positions=[],overlap=None,sectors=[{"name":"情報技術","amount_jpy":12000000}])
+        source.write_text(json.dumps({**FIXTURE,"lookthrough":partial},ensure_ascii=False),encoding="utf-8")
+        page.locator("#refresh").tap()
+        expect(page.locator("#lookthroughStatus")).to_contain_text("ランキングは非表示")
+        expect(page.locator("#lookthroughResults .viz-donut")).to_be_visible()
+        expect(page.locator("#lookthroughResults .viz-legend")).to_contain_text("未取得")
+        expect(page.locator("#lookthroughResults")).not_to_contain_text("企業別TOP30")
+        partial["sectors"][0]["amount_jpy"]=13000000
+        source.write_text(json.dumps({**FIXTURE,"lookthrough":partial},ensure_ascii=False),encoding="utf-8")
+        page.locator("#refresh").tap()
+        expect(page.locator("#lookthroughResults")).to_be_empty()
         for kind in ("pair","via","source","sector","overlap"):
             bad=copy.deepcopy(report)
             if kind=="pair":bad["overlap"]["product_pairs"]=[None]
