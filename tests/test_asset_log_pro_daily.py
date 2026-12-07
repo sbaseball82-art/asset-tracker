@@ -90,6 +90,18 @@ class DailyGateTest(unittest.TestCase):
             with self.assertRaises(ValueError):validate(bad,NOW)
         d["lookthrough"]=None
         with self.assertRaises(ValueError):validate(d,NOW)
+    def test_same_timestamp_only_allows_verified_one_way_migration(self):
+        from src.portfolio_lookthrough import build_lookthrough
+        old=fixture()
+        d={**old,"lookthrough":build_lookthrough(old)}
+        validate(d,NOW,old)
+        validate(d,NOW,d)
+        for change in (lambda x:x["history"].clear(),
+                       lambda x:x["lookthrough"].update(covered_jpy=99),
+                       lambda x:x.update(lookthrough=None)):
+            bad=copy.deepcopy(d);change(bad)
+            with self.assertRaises(ValueError):validate(bad,NOW,old)
+        with self.assertRaises(ValueError):validate(old,NOW,d)
     def test_no_rollback_or_conflicting_same_timestamp(self):
         d=fixture();old=copy.deepcopy(d);old["updated_at"]="2026-12-05T12:30:00+09:00"
         with self.assertRaises(ValueError):validate(d,NOW,old)

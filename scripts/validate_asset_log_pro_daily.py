@@ -149,7 +149,14 @@ def validate(d, now, previous=None):
     warnings=[]
     if previous is not None:
         require(updated>=stamp(previous["updated_at"]) and asof>=day(previous["date"]),"older snapshot refused")
-        require(updated!=stamp(previous["updated_at"]) or d==previous,"conflicting snapshot at identical timestamp")
+        # One-way schema migration: no previously published value may change.
+        # The new lookthrough field has already been independently recomputed above.
+        migration=("lookthrough" not in previous and "lookthrough" in d
+                   and d["lookthrough"] is not None
+                   and json.dumps({k:v for k,v in d.items() if k!="lookthrough"},sort_keys=True,allow_nan=False)
+                       ==json.dumps(previous,sort_keys=True,allow_nan=False))
+        require(updated!=stamp(previous["updated_at"]) or d==previous or migration,
+                "conflicting snapshot at identical timestamp")
         old=previous.get("dividends",{}).get("covered_count")
         if type(old) is int and len(covered)<old:
             warnings.append("dividend coverage decreased; new partial data, no carry-forward")
