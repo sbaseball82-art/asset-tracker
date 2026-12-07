@@ -3,8 +3,14 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import sys
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+
+ROOT=Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0,str(ROOT))
+from src.portfolio_lookthrough import build_lookthrough
 
 def require(ok, message):
     if not ok:
@@ -44,7 +50,7 @@ def reconcile(a,b,tolerance=1):
     require(number(a) and number(b) and abs(a-b)<=tolerance,"public totals do not reconcile")
 
 def validate(d, now, previous=None):
-    shape(d,"schema_version attribution dividends date updated_at total_jpy complete status comparisons holdings history direct_usd_per_yen_jpy")
+    shape(d,"schema_version attribution dividends date updated_at total_jpy complete status comparisons holdings history direct_usd_per_yen_jpy" + (" lookthrough" if isinstance(d,dict) and "lookthrough" in d else ""))
     require(type(d["schema_version"]) is int and d["schema_version"]==1 and d["complete"] is True and d["status"]=="ok","incomplete public snapshot")
     updated=stamp(d["updated_at"]); asof=day(d["date"])
     require(now.tzinfo is not None,"aware clock required")
@@ -130,6 +136,16 @@ def validate(d, now, previous=None):
             require(div["annual_jpy"] is None,"partial dividends presented as complete")
     else:
         require(div["status"]=="unavailable" and div["annual_jpy"] is None and div["covered_annual_jpy"] is None,"unavailable dividends presented as zero")
+    # The current daily publisher has no approved issuer feed. Recompute rather
+    # than trusting arbitrary nested fields or accepting invented constituent data.
+    # An issuer-feed release must add an independently verified input to this gate.
+    if "lookthrough" in d:
+        try:
+            expected=build_lookthrough(d)
+        except (ValueError,TypeError,ArithmeticError):
+            expected=None
+        require(json.dumps(d["lookthrough"],sort_keys=True,allow_nan=False)==json.dumps(expected,sort_keys=True,allow_nan=False),
+                "unverified lookthrough or unexpected nested public value")
     warnings=[]
     if previous is not None:
         require(updated>=stamp(previous["updated_at"]) and asof>=day(previous["date"]),"older snapshot refused")

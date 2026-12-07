@@ -1,14 +1,14 @@
-import {groupedValues,donut,ring,linePlot,monthlyBars,allocationPercent} from './charts.mjs';
+import {groupedValues,donut,ring,linePlot,monthlyBars,allocationPercent,postGraphic} from './charts.mjs';
 import {emptyIncome,validateIncome,summarizeIncome,dividendScenario} from './income.mjs';
 import {MAX_BACKUP_BYTES,parseEnvelope,seal,unseal} from './private-storage.mjs';
-import {finite,validAmount,parseAmount,registeredTotal,investmentCapacity,project,hitYear,instrumentLabel,allocationGroups,historyWindow,historyStats} from './model.mjs';
+import {finite,validAmount,parseAmount,registeredTotal,investmentCapacity,project,hitYear,instrumentLabel,allocationGroups,historyWindow,historyStats,balanceDrawdown,allocationConcentration,morningBrief} from './model.mjs';
 const $=id=>document.getElementById(id), yen=v=>finite(v)?Math.round(v).toLocaleString('ja-JP')+'円':'未確認', man=v=>finite(v)?v.toLocaleString('ja-JP',{maximumFractionDigits:2})+'万円':'未確認', sign=v=>finite(v)?(v>0?'+':'')+yen(v):'未確認', pct=v=>finite(v)?v.toFixed(2)+'%':'未確認';
 const set=(id,v)=>{$(id).textContent=v;}, el=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
 function line(parent,label,value){const e=el('div');e.className='line';e.append(el('span',label),el('strong',value));parent.append(e);}
 const assetTypes=['現金（手元）','預金','NISA（公開分を除く）','iDeCo（公開分を除く）','企業型DC（公開分を除く）','その他投資（公開分を除く）'];
 assetTypes.forEach((label,i)=>{const l=el('label',label+'（万円）');const inp=el('input');inp.id='asset'+i;inp.type='number';inp.inputMode='decimal';inp.min='0';inp.max='10000000';inp.step='any';inp.placeholder='未登録';l.append(inp);$('assets').append(l);});
 const ids=[...assetTypes.map((_,i)=>'asset'+i),'gross','net','expenses','annual','rate','base'];
-let data=null,postText='',aiText='',refreshId=0;
+let data=null,postText='',aiText='',refreshId=0,graphicURL=null,graphicDate=null,graphicTimer=null;
 function snapshotFresh(){const stamp=Date.parse(data?.updated_at||'');const age=Date.now()-stamp;return Number.isFinite(age)&&age>=-3600000&&age<=4*86400000;}
 function current(){return data?.complete===true&&data.status==='ok'&&snapshotFresh()&&validAmount(data.total_jpy)?data.total_jpy:null;}
 function updatePlan(){
@@ -28,7 +28,7 @@ function updatePlan(){
  for(const target of [1e8,2e8,3e8]){const hit=hitYear(out,target);line(box,(target/1e8)+'億円',hit===null?'50年以内未到達':hit===0?'到達済み':hit+'年後');}
  for(const n of [5,10,20,30])line(box,n+'年後の試算',yen(out[n]));
 }
-let historyDays=90,allocationMode='grouped';
+let historyDays=90,allocationMode='grouped',riskDays=90;
 function renderChart(){
  const box=$('chart'),stats=$('historyStats');box.replaceChildren();stats.replaceChildren();
  const h=historyWindow(data?.history,data?.date,historyDays),s=historyStats(h);
@@ -183,6 +183,90 @@ function renderAllocation(ok,total,rows){
  const categories=valid?groupedValues(rows.map(r=>({label:labels[r.category],value:r.curr_jpy})),'label','value',total):null;
  if(!donut(cats,categories,'商品タイプ別配分','公開資産'))cats.append(el('p','検証済みの構成データが不足しています。'));
 }
+function renderRisk(ok,total,rows){
+ const box=$('riskConcentration');box.replaceChildren();
+ const concentration=ok?allocationConcentration(rows,total):null;
+ if(!concentration)box.append(el('p','検証済みの配分データが不足しています。'));
+ else {
+  box.append(el('h3','上位'+concentration.top.length+'区分への集中（評価額）'));
+  line(box,'上位合計比率',allocationPercent(concentration.topPct,100));
+  for(const g of concentration.top){line(box,g.label,allocationPercent(g.value,total)+' ／ '+yen(g.value));const bar=el('progress');bar.max=100;bar.value=g.value/total*100;bar.setAttribute('aria-label',g.label+'の公開資産比率');box.append(bar);}
+  box.append(el('small','NASDAQ100の3商品を統合した区分で計算。企業・セクターの実質集中度ではありません。'));
+ }
+ renderRiskHistory();
+}
+function renderRiskHistory(){
+ const box=$('riskDrawdown');box.replaceChildren();
+ const h=historyWindow(data?.history,data?.date,riskDays),result=balanceDrawdown(h);
+ if(!result){box.append(el('p','検証済み履歴が不足しています（2件以上必要）。'));return;}
+ line(box,'最大の記録上の下落幅',pct(result.worst.pct));
+ line(box,'最終記録のピークからの下落幅',pct(result.current));
+ if(result.worst.pct<0)line(box,'最大下落の観測期間',result.worst.peakDate+' → '+result.worst.troughDate);
+ const fmt=v=>v.toFixed(2)+'%';
+ linePlot(box,result.points,{label:'記録上の評価額下落幅（％、入出金含む）',step:1,zero:true,formatValue:fmt,formatTick:fmt});
+ box.append(el('small',result.from+' ～ '+result.to+' ／ '+result.count+'件。欠損日は線をつなぎません。'));
+}
+function renderLookthrough(ok){
+ const status=$('lookthroughStatus'),box=$('lookthroughResults');status.replaceChildren();box.replaceChildren();
+ const r=data?.lookthrough;
+ const amount=v=>finite(v)&&v>=0;
+ if(!ok||!r||r.is_sample!==false||r.schema_version!==1||r.date!==data.date||r.total_jpy!==data.total_jpy||
+ ![r.covered_jpy,r.uncovered_jpy,r.unresolved_jpy,r.excluded_jpy].every(amount)||
+ Math.abs(r.covered_jpy+r.uncovered_jpy+r.unresolved_jpy+r.excluded_jpy-r.total_jpy)>.03){
+ status.textContent='検証済み構成データ未取得。ランキングは表示しません。';return;}
+ line(status,'構成銘柄取得率',pct(r.covered_jpy/r.total_jpy*100));
+ line(status,'未取得',yen(r.unresolved_jpy));line(status,'未カバー',yen(r.uncovered_jpy));line(status,'対象外',yen(r.excluded_jpy));
+ const o=r.overlap;
+ const rankingBlocked=!['ready','warning'].includes(r.status)||r.mixed_price_dates!==false||r.unresolved_jpy!==0||r.total_jpy<=r.excluded_jpy||r.covered_jpy/(r.total_jpy-r.excluded_jpy)<.9||!o;
+ if(rankingBlocked&&r.mixed_price_dates===false&&Array.isArray(r.sectors)&&r.total_jpy>0&&r.sources&&typeof r.sources==='object'&&!Array.isArray(r.sources)&&Object.values(r.sources).every(v=>v&&typeof v.as_of==='string'&&v.as_of.length>0&&(v.proxy===null||(typeof v.proxy==='string'&&v.proxy.length>0)))){
+ const rows=r.sectors;
+ if(rows.every(x=>x&&typeof x.name==='string'&&x.name.length>0&&x.name.length<=240&&amount(x.amount_jpy)&&x.amount_jpy<=r.covered_jpy+.03)&&
+ new Set(rows.map(x=>x.name)).size===rows.length&&Math.abs(rows.reduce((a,x)=>a+x.amount_jpy,0)-r.covered_jpy)<=.005*(rows.length+1)+1e-7){
+ box.append(el('h3','セクター別配分（取得済み分）'));
+ donut(box,[...rows.map(x=>[x.name,x.amount_jpy]),['未カバー',r.uncovered_jpy],['未取得',r.unresolved_jpy],['対象外',r.excluded_jpy]].filter(x=>x[1]>0),'公開総資産の実質セクター配分（未分解含む）','公開総資産');
+ box.append(el('small','取得済み構成比による概算。未取得分のセクターは推定していません。'));
+ const sources=el('details');sources.open=true;sources.append(el('summary','構成比の基準日・代用情報'));for(const [s,v] of Object.entries(r.sources))line(sources,displaySymbol(s),v.as_of+(v.proxy?' ／ 代用 '+v.proxy:''));box.append(sources);
+ }
+ }
+ if(!['ready','warning'].includes(r.status)||r.mixed_price_dates!==false||r.unresolved_jpy!==0||r.total_jpy<=r.excluded_jpy||r.covered_jpy/(r.total_jpy-r.excluded_jpy)<.9||!o){
+ status.append(el('p','取得条件を満たさないためランキングは非表示です。'));return;}
+ const lists=[r.positions,o.company_top30,o.overlap_top30,o.sector_overlap,o.product_pairs];
+ if(!lists.every(Array.isArray)||!amount(o.overlap_amount_jpy)||o.overlap_amount_jpy>r.covered_jpy+.03)return;
+ const validRow=x=>x&&amount(x.amount_jpy)&&x.amount_jpy<=r.covered_jpy+.03;
+ const object=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
+ const label=x=>typeof x==='string'&&x.length>0&&x.length<=240;
+ const rankingValid=(rows,key)=>rows.length<=30&&rows.every(x=>validRow(x)&&label(x[key])&&Array.isArray(x.via)&&x.via.every(v=>object(v)&&label(v.symbol)&&amount(v.amount_jpy)));
+ const sectors=o.sector_overlap;
+ const sum=(rows,key)=>rows.reduce((a,x)=>a+x[key],0);
+ const tolerance=.005*(sectors.length+1)+1e-7;
+ if(!rankingValid(r.positions,'ticker')||!rankingValid(o.company_top30,'company_key')||!rankingValid(o.overlap_top30,'company_key')||
+ !sectors.every(x=>validRow(x)&&label(x.name)&&amount(x.overlap_jpy)&&x.overlap_jpy<=x.amount_jpy)||
+ new Set(sectors.map(x=>x.name)).size!==sectors.length||
+ Math.abs(sum(sectors,'amount_jpy')-r.covered_jpy)>tolerance||
+ Math.abs(sum(sectors,'overlap_jpy')-o.overlap_amount_jpy)>tolerance||
+ !o.product_pairs.every(x=>object(x)&&Array.isArray(x.symbols)&&x.symbols.length===2&&x.symbols.every(label)&&amount(x.matched_amount_jpy)&&Number.isInteger(x.shared_company_count)&&x.shared_company_count>=0)||
+ !object(r.sources)||!Object.values(r.sources).every(v=>object(v)&&label(v.as_of)&&(v.proxy===null||label(v.proxy)))){
+ status.append(el('p','構成データの内訳が不整合のため表示を保留します。'));return;}
+
+ status.append(el('p',r.status==='warning'?'一部未カバーの概算です。':'取得条件を満たした概算です。'));
+ const ranking=(title,rows,key)=>{
+ const d=el('details');d.open=true;d.append(el('summary',title));
+ rows.slice(0,30).forEach((x,i)=>{const item=el('details');item.append(el('summary',(i+1)+'. '+String(x[key])+' ／ '+yen(x.amount_jpy)+' · '+pct(x.amount_jpy/r.total_jpy*100)));
+ for(const v of x.via){line(item,displaySymbol(v.symbol),yen(v.amount_jpy));if(x.amount_jpy>0){const p=el('progress');p.max=x.amount_jpy;p.value=Math.min(v.amount_jpy,x.amount_jpy);p.setAttribute('aria-label',displaySymbol(v.symbol)+'の保有経路金額比率');item.append(p);}}d.append(item);});box.append(d);};
+ box.append(el('h3','企業別保有グラフ（TOP30）'));
+ const companyChart=el('div');companyChart.id='companyExposureChart';
+ for(const x of o.company_top30){line(companyChart,x.company_key,yen(x.amount_jpy)+' · '+pct(x.amount_jpy/r.total_jpy*100));const p=el('progress');p.max=r.total_jpy;p.value=Math.min(x.amount_jpy,r.total_jpy);p.setAttribute('aria-label',x.company_key+'の公開総資産比率');companyChart.append(p);}
+ box.append(companyChart);
+ ranking('銘柄別TOP30',r.positions,'ticker');ranking('企業別TOP30',o.company_top30,'company_key');ranking('重複保有企業TOP30',o.overlap_top30,'company_key');
+ box.append(el('h3','セクター別配分'));
+ const chartEntries=[...o.sector_overlap.map(x=>[x.name,x.amount_jpy]),['未カバー',r.uncovered_jpy],['未取得',r.unresolved_jpy],['対象外',r.excluded_jpy]].filter(x=>x[1]>0);
+ donut(box,chartEntries,'公開総資産の実質セクター配分（未分解含む）','公開総資産');
+ for(const x of o.sector_overlap){line(box,String(x.name),yen(x.amount_jpy)+' · '+pct(x.amount_jpy/r.total_jpy*100));const p=el('progress');p.max=r.total_jpy;p.value=x.amount_jpy;p.setAttribute('aria-label',String(x.name)+'の総資産比率');box.append(p);if(amount(x.overlap_jpy))line(box,'うち重複企業への投資',yen(x.overlap_jpy));}
+ box.append(el('h3','商品間重複'));line(box,'複数経路の企業への全投資額',yen(o.overlap_amount_jpy));
+ for(const x of o.product_pairs)line(box,x.symbols.map(displaySymbol).join(' × '),x.shared_company_count+'社 ／ '+yen(x.matched_amount_jpy));
+ box.append(el('small','商品ペア一致額は共通企業ごとの小さい側の金額の合計。ペア間で合算不可。企業統合は確認済み株式クラスのみ。'));
+ const sources=el('details');sources.append(el('summary','構成比の基準日・代用情報'));for(const [s,v] of Object.entries(r.sources||{}))line(sources,displaySymbol(s),String(v.as_of||'未確認')+(v.proxy?' ／ 代用 '+v.proxy:''));box.append(sources);
+}
 function render(){
  const total=current(),ok=total!==null;
  set('total',ok?yen(total):'算出保留');set('status',ok?'公開データを反映':'データ要確認');
@@ -191,15 +275,30 @@ function render(){
  const quick=$('homeComparisons');quick.replaceChildren();for(const [key,label] of [['week','週間・概算拠出調整後'],['month','月間・概算拠出調整後']]){const item=el('div'),value=ok?data.comparisons?.[key]:null;const amount=el('strong',value?sign(value.change_jpy):'未確認');if(finite(value?.change_jpy))amount.className=value.change_jpy>=0?'positive':'negative';item.append(el('small',label),amount,el('small',pct(value?.change_pct)));quick.append(item);}
  const goals=$('goals');goals.replaceChildren();const rings=el('div');rings.className='viz-rings';for(const target of [1e8,2e8,3e8])ring(rings,ok?total:null,target,target/1e8+'億円',ok?'残り '+yen(Math.max(0,target-total)):'未確認');goals.append(rings);
  const comps=$('comparisons');comps.replaceChildren();for(const [k,l] of [['day','前日'],['week','先週'],['month','先月'],['ytd','年初来']]){const c=ok?data.comparisons?.[k]:null;line(comps,l,c?sign(c.change_jpy)+' / '+pct(c.change_pct):'未確認');if(c){line(comps,'　総額差 / 概算拠出',sign(c.gross_change_jpy)+' / '+sign(c.cash_flow_jpy));}}
- renderAttribution(ok);renderDividends(ok);renderIncome();
+ renderAttribution(ok);renderDividends(ok);renderIncome();try{renderLookthrough(ok);}catch(e){$('lookthroughResults').replaceChildren();set('lookthroughStatus','構成データの表示を保留します。');}
  const holdings=$('holdings');holdings.replaceChildren();const rows=Array.isArray(data?.holdings)?data.holdings:[];for(const r of [...rows].sort((a,b)=>(b.curr_jpy??-1)-(a.curr_jpy??-1))){line(holdings,r.category==='fund'?(displaySymbol(r.symbol)===r.name?r.name:displaySymbol(r.symbol)+' / '+r.name):r.symbol+' / '+r.name,(r.stale?'旧価格 ':'')+yen(r.curr_jpy)+' · '+pct(r.change_pct)+' · '+(r.curr_date||'日付不明'));}
- renderAllocation(ok,total,rows);
+ renderAllocation(ok,total,rows);renderRisk(ok,total,rows);
  if(!rows.length)holdings.append(el('p','保有銘柄データ未取得'));
  const fx=data?.direct_usd_per_yen_jpy;set('fx',ok&&finite(fx)?'ドル円1円変動あたり '+yen(fx):'未確認');
  const brief=$('brief');brief.replaceChildren();
- if(ok){brief.append(el('p','公開投資資産は'+yen(total)+'です。'));if(finite(day?.change_jpy))brief.append(el('p','前日比（概算拠出調整後）は'+sign(day.change_jpy)+'。'));const top=[...rows].filter(r=>finite(r.change_pct)&&!r.stale&&!r.missing).sort((a,b)=>Math.abs(b.change_pct)-Math.abs(a.change_pct))[0];if(top)brief.append(el('p','現地通貨建て価格の絶対変動率が最大の保有商品：'+top.name+' '+pct(top.change_pct)+'（資産寄与額とは異なります）。'));}else brief.append(el('p','正常な公開データが未取得のため分析を保留します。'));
+ const report=ok?morningBrief(data):null;
+ renderPostGraphic(report);
+ if(report){
+  line(brief,'公開投資資産',yen(report.total_jpy));
+  for(const [key,label] of [['day','前日'],['week','週間'],['month','月間']]){
+   const r=report.comparisons[key];line(brief,label+'（概算拠出調整後）',r?sign(r.change_jpy)+' ／ '+pct(r.change_pct):'未確認');
+  }
+  if(report.attribution){const a=report.attribution;brief.append(el('h3','価格・為替の寄与（現在数量固定）'));brief.append(el('small',a.base_date+' → '+a.date+' ／ '+(a.status==='partial'?'一部取得':'全対象')+'。資産増減とは別計算。'));line(brief,'株価',sign(a.price_jpy));line(brief,'直接為替',sign(a.fx_jpy));line(brief,'投信基準価額',sign(a.nav_jpy));}
+  else brief.append(el('p','同じ価格基準日の寄与額は未確認です。'));
+  brief.append(el('h3','資産構成・配当'));
+  line(brief,'上位商品区分の集中度',pct(report.concentration.top_pct));
+  line(brief,'90日内の記録上の下落幅',report.drawdown?pct(report.drawdown.pct):'未確認');
+  line(brief,'直接ドル保有・1円変動感応度',report.direct_usd_per_yen_jpy===null?'未確認':yen(report.direct_usd_per_yen_jpy));
+  const d=report.dividends;line(brief,'過去12カ月配当参考額（税引前）',d?yen(d.covered_annual_jpy):'未確認');
+  if(d)brief.append(el('small','取得 '+d.covered_count+'/'+d.holding_count+'商品 ／ 評価額カバー率 '+pct(d.coverage_pct)+'。未取得はゼロではありません。'));
+ }else brief.append(el('p','正常な公開データが未取得のため分析を保留します。'));
  postText=ok&&finite(day?.change_jpy)?'公開投資資産：'+yen(total)+'\n前日比：'+sign(day.change_jpy)+'（'+pct(day.change_pct)+'）\n基準：'+(data.date||'未確認')+'。数量変化による推定拠出を除いた概算。\n※公表データからの概算\n※記録・情報共有目的であり投資助言ではありません':'';
- aiText=ok?'次の公開データを分析してください。取得できない数値は推測せず、事実と仮定を分け、売買推奨はしないでください。\n'+JSON.stringify({date:data.date,total_jpy:total,comparisons:data.comparisons,holdings:rows,attribution:data.attribution??null,dividends:data.dividends??null}):'';
+ aiText=report?'次の公開データだけを日本語で分析してください。①資産増減（概算拠出調整後）②株価・為替・基準価額の寄与（価格日と資産記録日は別）③商品集中度と入出金込み評価額の下落幅④税引前配当参考額とカバー率⑤未確認事項。取得できない数値は推測せず、売買推奨や個人資産の推定はしないでください。\n'+JSON.stringify(report):'';
  $('aiManual').value=aiText;$('aiFallback').hidden=true;$('aiFallback').open=false;
  set('post',postText||'確認できる前日比データがないため投稿案を生成しません。');$('copyPost').disabled=!postText;$('copyAI').disabled=!aiText;
  renderChart();updatePlan();
@@ -261,10 +360,34 @@ $('importBackup').addEventListener('click',()=>{
   set('backupStatus','バックアップから復元しました。追加資産の重複確認を再実施してください。');
  },'backupStatus');
 });
+function renderPostGraphic(report){
+ clearTimeout(graphicTimer);graphicTimer=null;
+ graphicURL=null;graphicDate=null;const img=$('postGraphicPreview');img.hidden=true;img.removeAttribute('src');$('savePostGraphic').disabled=true;
+ set('graphicStatus','正常な公開データを取得できた場合のみ作成します。');
+ if(!report||current()===null)return;
+ try{const url=postGraphic(document.createElement('canvas'),report);if(!url||!url.startsWith('data:image/png;base64,'))return;
+  graphicURL=url;graphicDate=report.date;img.src=url;img.alt='公開投資資産レポート '+report.date+' '+yen(report.total_jpy)+'。詳細数値は朝の資産レポートに記載。';img.hidden=false;
+  $('savePostGraphic').disabled=false;set('graphicStatus','画像を確認してPNGを保存できます。');
+  graphicTimer=setTimeout(expireGraphic,Math.max(1,Date.parse(data.updated_at)+4*86400000-Date.now()+1));
+ }catch(e){set('graphicStatus','画像を作成できませんでした。');}
+}
+function expireGraphic(){
+ if(current()===null){renderPostGraphic(null);return;}
+ if(graphicURL){clearTimeout(graphicTimer);graphicTimer=setTimeout(expireGraphic,Math.max(1,Date.parse(data.updated_at)+4*86400000-Date.now()+1));}
+}
+for(const event of ['pointerdown','touchstart','contextmenu'])$('postGraphicPreview').addEventListener(event,e=>{if(current()===null){e.preventDefault();renderPostGraphic(null);}},{passive:false});
+window.addEventListener('focus',expireGraphic);
+$('savePostGraphic').addEventListener('click',()=>{
+ if(current()===null){renderPostGraphic(null);return;}
+ if(!graphicURL||!graphicDate)return;
+ const a=el('a');a.href=graphicURL;a.download='asset-log-pro-'+graphicDate+'.png';document.body.append(a);a.click();a.remove();
+ set('graphicStatus','保存を開始しました。保存先を確認してください。iPhoneでは画像の長押し保存もお試しください。');
+});
 async function copy(text,isAI=false){if(!text)return;try{await navigator.clipboard.writeText(text);set('copyStatus','コピーしました。');}catch(e){if(isAI){$('aiFallback').hidden=false;$('aiFallback').open=true;$('aiManual').focus();$('aiManual').select();}set('copyStatus','コピーできませんでした。文章を選択してコピーしてください。');}}
 $('copyPost').addEventListener('click',()=>copy(postText));$('copyAI').addEventListener('click',()=>copy(aiText,true));$('refresh').addEventListener('click',refresh);
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refresh();});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){expireGraphic();refresh();}});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 for(const b of document.querySelectorAll('[data-history-days]'))b.addEventListener('click',()=>{historyDays=b.dataset.historyDays==='all'?null:Number(b.dataset.historyDays);for(const other of document.querySelectorAll('[data-history-days]'))other.setAttribute('aria-pressed',String(other===b));renderChart();});
 for(const b of document.querySelectorAll('[data-allocation-mode]'))b.addEventListener('click',()=>{allocationMode=b.dataset.allocationMode;for(const other of document.querySelectorAll('[data-allocation-mode]'))other.setAttribute('aria-pressed',String(other===b));const total=current();renderAllocation(total!==null,total,Array.isArray(data?.holdings)?data.holdings:[]);});
+for(const b of document.querySelectorAll('[data-risk-days]'))b.addEventListener('click',()=>{riskDays=b.dataset.riskDays==='all'?null:Number(b.dataset.riskDays);for(const other of document.querySelectorAll('[data-risk-days]'))other.setAttribute('aria-pressed',String(other===b));renderRiskHistory();});
 updatePlan();renderIncome();refresh();

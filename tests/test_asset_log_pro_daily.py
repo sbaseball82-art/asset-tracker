@@ -64,6 +64,32 @@ class DailyGateTest(unittest.TestCase):
         for month in ("2099-99","2026-11","2025-11"):
             bad=copy.deepcopy(d);bad["dividends"]["monthly"][-1]["month"]=month
             with self.assertRaises(ValueError):validate(bad,NOW)
+    def test_build_to_daily_validator(self):
+        import tempfile
+        from scripts.build_asset_log_pro import build
+        with tempfile.TemporaryDirectory() as tmp:
+            source=Path(tmp)/"source.json"
+            source.write_text(json.dumps({"date":"2026-12-05","updated_at":"2026-12-05T12:00:00+09:00",
+                "total_jpy":100,"complete":True,"status":"ok",
+                "stocks":{"TEST":{"name":"Test","curr_jpy":100,"curr_date":"2026-12-04","stale":False,"missing":False}}}),encoding="utf-8")
+            out=build(source,Path(tmp)/"output")
+            payload=json.loads((out/"data"/"portfolio.json").read_text(encoding="utf-8"))
+            self.assertIn("lookthrough",payload)
+            self.assertEqual(validate(payload,NOW)["holdings"],1)
+    def test_lookthrough_recomputed_and_rejects_private_or_invented_data(self):
+        from src.portfolio_lookthrough import build_lookthrough
+        d=fixture()
+        d["lookthrough"]=build_lookthrough(d)
+        validate(d,NOW)
+        for mutate in (lambda x:x.update(private="sentinel"),
+                       lambda x:x.update(covered_jpy=99),
+                       lambda x:x["positions"][0].update(amount_jpy=99),
+                       lambda x:x["sources"]["TEST"].update(private="sentinel")):
+            bad=copy.deepcopy(d)
+            mutate(bad["lookthrough"])
+            with self.assertRaises(ValueError):validate(bad,NOW)
+        d["lookthrough"]=None
+        with self.assertRaises(ValueError):validate(d,NOW)
     def test_no_rollback_or_conflicting_same_timestamp(self):
         d=fixture();old=copy.deepcopy(d);old["updated_at"]="2026-12-05T12:30:00+09:00"
         with self.assertRaises(ValueError):validate(d,NOW,old)

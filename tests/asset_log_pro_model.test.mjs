@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {parseAmount,registeredTotal,investmentCapacity,project,hitYear,instrumentLabel,allocationGroups,historyWindow,historyStats} from '../app/model.mjs';
+import {parseAmount,registeredTotal,investmentCapacity,project,hitYear,instrumentLabel,allocationGroups,historyWindow,historyStats,balanceDrawdown,allocationConcentration,morningBrief} from '../app/model.mjs';
 test('missing and zero differ',()=>{assert.equal(parseAmount(''),null);assert.equal(parseAmount('0'),0);assert.equal(parseAmount('-1'),null);assert.equal(parseAmount('Infinity'),null);});
 test('additional assets require explicit no-duplicate confirmation',()=>{assert.equal(registeredTotal(30000000,[100,null],false),null);assert.equal(registeredTotal(30000000,[100,null],true),31000000);assert.equal(registeredTotal(30000000,[null],true),null);assert.equal(registeredTotal(null,[100],true),null);});
 test('income capacity can be negative',()=>{assert.equal(investmentCapacity(100,120),-20);assert.equal(investmentCapacity(100,null),null);});
@@ -26,4 +26,21 @@ test('history window uses snapshot date, rejects invalid, duplicate and future d
  const r=(date,total_jpy,extra={})=>({date,total_jpy,complete:true,stale:false,...extra});
  const rows=[r('2026-11-01',100),r('2026-11-29',150),r('2026-12-01',160),r('2026-12-02',170,{stale:true}),r('2026-12-03',180),r('2026-12-03',181),r('2026-12-05',200),r('2026-12-06',999),r('2026-02-30',999)];
  const w=historyWindow(rows,'2026-12-05',7);assert.deepEqual(w.map(x=>x.date),['2026-11-29','2026-12-01','2026-12-05']);assert.equal(historyStats(w).change,50);assert.equal(historyStats(w).count,3);assert.equal(historyWindow(rows,'2026-12-05',null).length,4);assert.equal(historyWindow(rows,'bad',7).length,0);assert.equal(historyStats([w[0]]).change,null);assert.equal(historyStats([]),null);
+});
+
+test('observed balance drawdown uses only previous peaks and preserves gaps',()=>{
+ const rows=[100,120,90,110,80].map((total_jpy,i)=>({date:'2026-12-0'+(i+1),total_jpy,complete:true,stale:false}));
+ const d=balanceDrawdown(rows);assert.ok(Math.abs(d.worst.pct+100/3)<1e-9);assert.equal(d.worst.peakDate,'2026-12-02');assert.equal(d.worst.troughDate,'2026-12-05');assert.equal(d.current,d.worst.pct);
+ assert.equal(balanceDrawdown(rows.slice(0,1)),null);assert.equal(balanceDrawdown([rows[0],{...rows[1],stale:true}]),null);
+ assert.equal(balanceDrawdown(rows.slice(0,2)).worst.pct,0);
+ assert.equal(balanceDrawdown(rows.map(r=>({...r,total_jpy:0}))),null);
+});
+test('concentration groups Nasdaq and reconciles the source total',()=>{
+ const rows=[['VTI',40],['QQQ',10],['29313233',15],['89311265',5],['HDV',20],['DRAM',10]].map(([symbol,curr_jpy])=>({symbol,curr_jpy,stale:false,missing:false}));
+ const c=allocationConcentration(rows,100);assert.equal(c.topPct,90);assert.equal(c.top[1].label,'NASDAQ100');assert.equal(c.groupCount,4);assert.equal(allocationConcentration(rows,110),null);
+});
+
+test('morning brief reconciles comparisons and excludes private or incomplete fields',()=>{
+ const s={date:'2026-12-05',total_jpy:100,complete:true,status:'ok',private_salary:'SENTINEL',holdings:[{symbol:'VTI',curr_jpy:80},{symbol:'QQQ',curr_jpy:20}],comparisons:{day:{base_date:'2026-12-04',base_jpy:80,gross_change_jpy:20,cash_flow_jpy:5,change_jpy:15,change_pct:18.75},week:{base_date:'2026-11-28',base_jpy:90,gross_change_jpy:10,cash_flow_jpy:0,change_jpy:999,change_pct:11.11}},dividends:{status:'partial',as_of:'2026-12-05',covered_count:1,holding_count:2,coverage_pct:80,covered_annual_jpy:3,annual_jpy:null,rows:[{symbol:'VTI',annual_jpy:3,secret:'SENTINEL'}]}};
+ const b=morningBrief(s);assert.equal(b.comparisons.day.change_jpy,15);assert.equal(b.comparisons.week,undefined);assert.equal(b.dividends.covered_annual_jpy,3);assert.equal(b.concentration.top_pct,100);assert.ok(!JSON.stringify(b).includes('SENTINEL'));assert.equal(morningBrief({...s,complete:false}),null);assert.equal(morningBrief({...s,dividends:{...s.dividends,coverage_pct:100}}).dividends,null);
 });

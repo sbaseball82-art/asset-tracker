@@ -84,6 +84,9 @@ def run(browser_type, name, device, url, out, source, full=False):
     expect(page.locator("#day")).to_contain_text("+100,000円")
     expect(page.locator("#asof")).to_contain_text("資産記録日 2026-12-05")
     expect(page.locator("#homeComparisons")).to_contain_text("未確認")
+    expect(page.locator("#brief")).to_contain_text("30,000,000円")
+    expect(page.locator("#brief")).to_contain_text("概算拠出調整後")
+    expect(page.locator("#brief")).to_contain_text("上位商品区分の集中度")
     assert page.locator("#chart line").count() == 5
     expect(page.locator("#historyStats")).to_contain_text("+1,000,000円")
     page.locator("[data-history-days=\"7\"]").tap()
@@ -123,6 +126,11 @@ def run(browser_type, name, device, url, out, source, full=False):
         check_page(page,"home")
         page.locator("#openDividends").tap()
         expect(page.locator("#analysis")).to_be_visible()
+        expect(page.locator("#riskConcentration")).to_contain_text("上位3区分")
+        expect(page.locator("#riskDrawdown")).to_contain_text("0.00%")
+        expect(page.locator("#riskDrawdown .viz-svg")).to_be_visible()
+        page.locator("[data-risk-days=\"30\"]").tap()
+        expect(page.locator("[data-risk-days=\"30\"]")).to_have_attribute("aria-pressed","true")
         expect(page.locator("#dividendDetailCard")).to_be_visible()
         expect(page.locator("#dividendSummary")).to_contain_text("権利落ち月別")
         expect(page.locator("#dividendSummary .viz-donut")).to_be_visible()
@@ -185,13 +193,35 @@ def run(browser_type, name, device, url, out, source, full=False):
         page.locator("#net").fill("3000")
         expect(page.locator("#applyCapacity")).to_be_disabled()
         page.locator("#net").fill("1400")
-        # Deliberately fail Clipboard API; verify selectable fallback, not OS clipboard.
+        # Public graphic must exclude private input and be a real 1200x675 PNG.
         check_page(page, "studio")
+        expect(page.locator("#postGraphicPreview")).to_be_visible()
+        expect(page.locator("#savePostGraphic")).to_be_enabled()
+        graphic=page.locator("#postGraphicPreview").get_attribute("src")
+        assert graphic.startswith("data:image/png;base64,")
+        assert page.locator("#postGraphicPreview").evaluate("(e)=>e.naturalWidth===1200&&e.naturalHeight===675")
+        with page.expect_download(timeout=15000) as image_download:
+            page.locator("#savePostGraphic").tap()
+        image_file=image_download.value
+        assert image_file.suggested_filename=="asset-log-pro-2026-12-05.png"
+        png=image_file.path().read_bytes()
+        assert png[:8]==bytes.fromhex("89504e470d0a1a0a")
+        assert int.from_bytes(png[16:20],"big")==1200 and int.from_bytes(png[20:24],"big")==675
+        check_page(page, "plan")
+        original_gross=page.locator("#gross").input_value()
+        page.locator("#gross").fill("7777")
+        check_page(page, "studio")
+        assert page.locator("#postGraphicPreview").get_attribute("src")==graphic
+        check_page(page, "plan")
+        page.locator("#gross").fill(original_gross)
+        check_page(page, "studio")
+        # Deliberately fail Clipboard API; verify selectable fallback, not OS clipboard.
         page.evaluate("Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:()=>Promise.reject(new Error('test denied'))}})")
         page.locator("#copyAI").tap()
         expect(page.locator("#aiManual")).to_be_visible()
         text = page.locator("#aiManual").input_value()
         assert "30000000" in text and "2345.67" not in text and "passphrase" not in text
+        assert "concentration" in text and "売買推奨" in text
         check_page(page, "settings")
         page.locator("#passphrase").fill(PASS)
         page.locator("#save").tap()
@@ -262,12 +292,71 @@ def run(browser_type, name, device, url, out, source, full=False):
         assert json.loads(page.evaluate("(key)=>localStorage.getItem(key)", KEY))==json.loads(encrypted)
         page.locator("#clear").tap()
         assert page.evaluate("(key)=>localStorage.getItem(key)", KEY) is None
+        # Synthetic lookthrough: malformed optional data must not erase the public total.
+        import copy
+        row={"ticker":"TEST","company_key":"TEST","amount_jpy":30000000,"via":[{"symbol":"TEST","amount_jpy":30000000}]}
+        report={"schema_version":1,"is_sample":False,"date":FIXTURE["date"],"total_jpy":30000000,
+                "covered_jpy":30000000,"uncovered_jpy":0,"unresolved_jpy":0,"excluded_jpy":0,
+                "status":"ready","mixed_price_dates":False,"positions":[row],"sources":{"TEST":{"as_of":FIXTURE["date"],"proxy":None}},
+                "overlap":{"company_top30":[row],"overlap_top30":[],"overlap_amount_jpy":0,
+                "sector_overlap":[{"name":"情報技術","amount_jpy":30000000,"overlap_jpy":0}],"product_pairs":[]}}
+        source.write_text(json.dumps({**FIXTURE,"lookthrough":report},ensure_ascii=False),encoding="utf-8")
+        page.locator("#refresh").tap()
+        check_page(page,"analysis")
+        expect(page.locator("#lookthroughResults")).to_contain_text("企業別TOP30")
+        expect(page.locator("#companyExposureChart progress")).to_have_count(1)
+        expect(page.locator("#companyExposureChart progress")).to_have_attribute("aria-label","TESTの公開総資産比率")
+        expect(page.locator("#companyExposureChart")).to_contain_text("30,000,000円")
+        expect(page.locator("#lookthroughResults .viz-donut")).to_be_visible()
+        expect(page.locator("#lookthroughResults .viz-legend")).to_contain_text("情報技術")
+        partial=copy.deepcopy(report)
+        partial.update(status="unavailable",covered_jpy=12000000,unresolved_jpy=18000000,
+                       positions=[],overlap=None,sectors=[{"name":"情報技術","amount_jpy":12000000}])
+        source.write_text(json.dumps({**FIXTURE,"lookthrough":partial},ensure_ascii=False),encoding="utf-8")
+        page.locator("#refresh").tap()
+        expect(page.locator("#lookthroughStatus")).to_contain_text("ランキングは非表示")
+        expect(page.locator("#lookthroughResults .viz-donut")).to_be_visible()
+        expect(page.locator("#lookthroughResults .viz-legend")).to_contain_text("未取得")
+        expect(page.locator("#lookthroughResults")).not_to_contain_text("企業別TOP30")
+        expect(page.locator("#companyExposureChart")).to_have_count(0)
+        partial["sources"]={"29313233":{"as_of":FIXTURE["date"],"proxy":"QQQ"}}
+        source.write_text(json.dumps({**FIXTURE,"lookthrough":partial},ensure_ascii=False),encoding="utf-8")
+        page.locator("#refresh").tap()
+        expect(page.locator("#lookthroughResults")).to_contain_text("代用 QQQ")
+        expect(page.locator("#lookthroughResults")).to_contain_text(FIXTURE["date"])
+        expect(page.locator("#lookthroughResults")).not_to_contain_text("企業別TOP30")
+        partial["sectors"][0]["amount_jpy"]=13000000
+        source.write_text(json.dumps({**FIXTURE,"lookthrough":partial},ensure_ascii=False),encoding="utf-8")
+        page.locator("#refresh").tap()
+        expect(page.locator("#lookthroughResults")).to_be_empty()
+        for kind in ("pair","via","source","sector","overlap"):
+            bad=copy.deepcopy(report)
+            if kind=="pair":bad["overlap"]["product_pairs"]=[None]
+            elif kind=="via":bad["positions"][0]["via"]=[None]
+            elif kind=="source":bad["sources"]["TEST"]=None
+            elif kind=="sector":bad["overlap"]["sector_overlap"].append({"name":"金融","amount_jpy":30000000,"overlap_jpy":0})
+            else:bad["overlap"]["sector_overlap"][0]["overlap_jpy"]=30000001
+            source.write_text(json.dumps({**FIXTURE,"lookthrough":bad},ensure_ascii=False),encoding="utf-8")
+            page.locator("#refresh").tap()
+            expect(page.locator("#lookthroughStatus")).to_contain_text("表示を保留")
+            expect(page.locator("#lookthroughResults")).to_be_empty()
+            expect(page.locator("#total")).to_have_text("30,000,000円")
         # Valid snapshot, but no usable dividend rows: preserve diagnostics.
         source.write_text(json.dumps({**FIXTURE,"dividends":{"status":"unavailable","rows":[],"excluded":[{"symbol":"TEST","reason":"期間欠損"}]}},ensure_ascii=False),encoding="utf-8")
         page.locator("#refresh").tap()
         check_page(page,"analysis")
         expect(page.locator("#dividendSummary")).to_contain_text("期間欠損")
         expect(page.locator("#dividendSummary")).to_contain_text("未算出")
+        # Expire a valid preview without refresh or navigation.
+        from datetime import datetime, timezone, timedelta
+        near=(datetime.now(timezone.utc)-timedelta(days=4)+timedelta(seconds=8)).isoformat()
+        source.write_text(json.dumps({**FIXTURE,"updated_at":near},ensure_ascii=False),encoding="utf-8")
+        page.locator("#refresh").tap()
+        check_page(page,"studio")
+        expect(page.locator("#postGraphicPreview")).to_be_visible()
+        expect(page.locator("#postGraphicPreview")).to_be_hidden(timeout=15000)
+        expect(page.locator("#savePostGraphic")).to_be_disabled()
+        assert page.locator("#postGraphicPreview").get_attribute("src") is None
         # Serve changed JSON through actual HTTP rather than route interception:
         # service workers can bypass page.route in browser automation.
         for patch, quality in [
@@ -288,6 +377,8 @@ def run(browser_type, name, device, url, out, source, full=False):
             expect(page.locator("#dividendSummary")).to_contain_text("未算出")
             check_page(page, "studio")
             expect(page.locator("#copyPost")).to_be_disabled()
+            expect(page.locator("#savePostGraphic")).to_be_disabled()
+            expect(page.locator("#postGraphicPreview")).to_be_hidden()
         source.unlink()
         page.locator("#refresh").tap()
         expect(page.locator("#status")).to_have_text("取得失敗・要確認", timeout=15000)

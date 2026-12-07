@@ -71,3 +71,62 @@ export function historyStats(rows){
  const values=rows.map(r=>r.total_jpy),first=values[0],last=values.at(-1);
  return {min:Math.min(...values),max:Math.max(...values),first,last,count:values.length,change:values.length>=2?last-first:null,changePct:values.length>=2&&first>0?(last-first)/first*100:null};
 }
+
+ 
+// Observed balance drawdown: NOT investment return (cash flows are included).
+export function balanceDrawdown(rows){
+ if(!Array.isArray(rows)||rows.length<2)return null;
+ let peak=null,peakDate=null,worst=null,points=[],prev=-Infinity;
+ for(const r of rows){
+  const t=dayStamp(r?.date),v=r?.total_jpy;
+  if(t===null||t<=prev||!validAmount(v)||r.complete!==true||r.stale!==false)return null;
+  prev=t;
+  if(peak===null||v>peak){peak=v;peakDate=r.date;}
+  const drop=peak>0?(v-peak)/peak*100:null;
+  points.push({x:t/DAY,y:drop,label:r.date.slice(5).replace('-','/'),date:r.date});
+  if(drop!==null&&(worst===null||drop<worst.pct))worst={pct:drop,peakDate,troughDate:r.date};
+ }
+ return worst===null?null:{points,worst,current:points.at(-1).y,count:rows.length,from:rows[0].date,to:rows.at(-1).date};
+}
+export function allocationConcentration(rows,total){
+ const groups=allocationGroups(rows,total);
+ if(!groups)return null;
+ const positive=groups.filter(g=>g.value>0);
+ if(!positive.length)return null;
+ const top=positive.slice(0,3);
+ return {largest:top[0],top,topPct:top.reduce((sum,g)=>sum+g.value,0)/total*100,groupCount:positive.length};
+}
+
+
+// Deterministic public-only morning briefing. No AI API or private input.
+export function morningBrief(snapshot){
+ const total=snapshot?.total_jpy,rows=snapshot?.holdings;
+ if(snapshot?.complete!==true||snapshot.status!=='ok'||!validAmount(total)||total<=0||dayStamp(snapshot.date)===null)return null;
+ const concentration=allocationConcentration(rows,total);
+ if(!concentration)return null;
+ const comparisons={};
+ for(const key of ['day','week','month','ytd']){
+  const r=snapshot.comparisons?.[key];
+  if(!r||dayStamp(r.base_date)===null||r.base_date>=snapshot.date||!validAmount(r.base_jpy)||!['change_jpy','gross_change_jpy','cash_flow_jpy'].every(k=>finite(r[k]))||Math.abs(total-r.base_jpy-r.gross_change_jpy)>1||Math.abs(r.gross_change_jpy-r.cash_flow_jpy-r.change_jpy)>1)continue;
+  const expected=r.base_jpy>0?r.change_jpy/r.base_jpy*100:null;
+  if(expected===null?r.change_pct!==null:!finite(r.change_pct)||Math.abs(expected-r.change_pct)>.005000001)continue;
+  comparisons[key]={base_date:r.base_date,change_jpy:r.change_jpy,change_pct:r.change_pct};
+ }
+ const a=snapshot.attribution,g=a?.groups;
+ let attribution=null;
+ if(['complete','partial'].includes(a?.status)&&Array.isArray(g)&&g.length===1){
+  const q=g[0],parts=['price_jpy','fx_jpy','nav_jpy','rounding_jpy'];
+  if(q&&dayStamp(q.base_date)!==null&&dayStamp(q.date)!==null&&q.base_date<q.date&&q.date<=snapshot.date&&parts.every(k=>finite(q[k]))&&finite(q.change_jpy)&&Math.abs(parts.reduce((s,k)=>s+q[k],0)-q.change_jpy)<=1)
+   attribution={base_date:q.base_date,date:q.date,...Object.fromEntries(parts.map(k=>[k,q[k]])),change_jpy:q.change_jpy,status:a.status};
+ }
+ const d=snapshot.dividends;
+ let dividends=null;
+ if(['partial','complete'].includes(d?.status)&&Array.isArray(d.rows)&&d.rows.length===d.covered_count&&d.holding_count===rows.length&&d.rows.length>0&&d.rows.every(r=>validAmount(r.annual_jpy))&&validAmount(d.covered_annual_jpy)&&Math.abs(d.rows.reduce((s,r)=>s+r.annual_jpy,0)-d.covered_annual_jpy)<=1&&finite(d.coverage_pct)&&d.coverage_pct>=0&&d.coverage_pct<=100&&dayStamp(d.as_of)!==null&&d.as_of<=snapshot.date&&(dayStamp(snapshot.date)-dayStamp(d.as_of))/DAY<=4){
+  const held=new Map(rows.map(r=>[r.symbol,r.curr_jpy])),keys=d.rows.map(r=>r.symbol);
+  if(new Set(keys).size===keys.length&&keys.every(k=>held.has(k))&&Math.abs(keys.reduce((s,k)=>s+held.get(k),0)/total*100-d.coverage_pct)<=.011&&(d.status==='complete'?keys.length===rows.length&&d.annual_jpy===d.covered_annual_jpy:keys.length<rows.length&&d.annual_jpy===null))
+   dividends={status:d.status,covered_annual_jpy:d.covered_annual_jpy,coverage_pct:d.coverage_pct,covered_count:d.covered_count,holding_count:d.holding_count,as_of:d.as_of};
+ }
+ const risk=balanceDrawdown(historyWindow(snapshot.history,snapshot.date,90));
+ const top=concentration.top.map(g=>({label:g.label,value_jpy:g.value,pct:g.value/total*100}));
+ return {date:snapshot.date,total_jpy:total,comparisons,attribution,dividends,concentration:{top,top_pct:concentration.topPct},drawdown:risk?{pct:risk.worst.pct,from:risk.from,to:risk.to,count:risk.count}:null,direct_usd_per_yen_jpy:validAmount(snapshot.direct_usd_per_yen_jpy)?snapshot.direct_usd_per_yen_jpy:null};
+}
