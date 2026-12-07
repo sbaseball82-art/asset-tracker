@@ -84,6 +84,9 @@ def run(browser_type, name, device, url, out, source, full=False):
     expect(page.locator("#day")).to_contain_text("+100,000円")
     expect(page.locator("#asof")).to_contain_text("資産記録日 2026-12-05")
     expect(page.locator("#homeComparisons")).to_contain_text("未確認")
+    expect(page.locator("#brief")).to_contain_text("30,000,000円")
+    expect(page.locator("#brief")).to_contain_text("概算拠出調整後")
+    expect(page.locator("#brief")).to_contain_text("上位商品区分の集中度")
     assert page.locator("#chart line").count() == 5
     expect(page.locator("#historyStats")).to_contain_text("+1,000,000円")
     page.locator("[data-history-days=\"7\"]").tap()
@@ -190,13 +193,35 @@ def run(browser_type, name, device, url, out, source, full=False):
         page.locator("#net").fill("3000")
         expect(page.locator("#applyCapacity")).to_be_disabled()
         page.locator("#net").fill("1400")
-        # Deliberately fail Clipboard API; verify selectable fallback, not OS clipboard.
+        # Public graphic must exclude private input and be a real 1200x675 PNG.
         check_page(page, "studio")
+        expect(page.locator("#postGraphicPreview")).to_be_visible()
+        expect(page.locator("#savePostGraphic")).to_be_enabled()
+        graphic=page.locator("#postGraphicPreview").get_attribute("src")
+        assert graphic.startswith("data:image/png;base64,")
+        assert page.locator("#postGraphicPreview").evaluate("(e)=>e.naturalWidth===1200&&e.naturalHeight===675")
+        with page.expect_download(timeout=15000) as image_download:
+            page.locator("#savePostGraphic").tap()
+        image_file=image_download.value
+        assert image_file.suggested_filename=="asset-log-pro-2026-12-05.png"
+        png=image_file.path().read_bytes()
+        assert png[:8]==bytes.fromhex("89504e470d0a1a0a")
+        assert int.from_bytes(png[16:20],"big")==1200 and int.from_bytes(png[20:24],"big")==675
+        check_page(page, "plan")
+        original_gross=page.locator("#gross").input_value()
+        page.locator("#gross").fill("7777")
+        check_page(page, "studio")
+        assert page.locator("#postGraphicPreview").get_attribute("src")==graphic
+        check_page(page, "plan")
+        page.locator("#gross").fill(original_gross)
+        check_page(page, "studio")
+        # Deliberately fail Clipboard API; verify selectable fallback, not OS clipboard.
         page.evaluate("Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:()=>Promise.reject(new Error('test denied'))}})")
         page.locator("#copyAI").tap()
         expect(page.locator("#aiManual")).to_be_visible()
         text = page.locator("#aiManual").input_value()
         assert "30000000" in text and "2345.67" not in text and "passphrase" not in text
+        assert "concentration" in text and "売買推奨" in text
         check_page(page, "settings")
         page.locator("#passphrase").fill(PASS)
         page.locator("#save").tap()
@@ -318,6 +343,16 @@ def run(browser_type, name, device, url, out, source, full=False):
         check_page(page,"analysis")
         expect(page.locator("#dividendSummary")).to_contain_text("期間欠損")
         expect(page.locator("#dividendSummary")).to_contain_text("未算出")
+        # Expire a valid preview without refresh or navigation.
+        from datetime import datetime, timezone, timedelta
+        near=(datetime.now(timezone.utc)-timedelta(days=4)+timedelta(seconds=8)).isoformat()
+        source.write_text(json.dumps({**FIXTURE,"updated_at":near},ensure_ascii=False),encoding="utf-8")
+        page.locator("#refresh").tap()
+        check_page(page,"studio")
+        expect(page.locator("#postGraphicPreview")).to_be_visible()
+        expect(page.locator("#postGraphicPreview")).to_be_hidden(timeout=15000)
+        expect(page.locator("#savePostGraphic")).to_be_disabled()
+        assert page.locator("#postGraphicPreview").get_attribute("src") is None
         # Serve changed JSON through actual HTTP rather than route interception:
         # service workers can bypass page.route in browser automation.
         for patch, quality in [
@@ -338,6 +373,8 @@ def run(browser_type, name, device, url, out, source, full=False):
             expect(page.locator("#dividendSummary")).to_contain_text("未算出")
             check_page(page, "studio")
             expect(page.locator("#copyPost")).to_be_disabled()
+            expect(page.locator("#savePostGraphic")).to_be_disabled()
+            expect(page.locator("#postGraphicPreview")).to_be_hidden()
         source.unlink()
         page.locator("#refresh").tap()
         expect(page.locator("#status")).to_have_text("取得失敗・要確認", timeout=15000)

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {parseAmount,registeredTotal,investmentCapacity,project,hitYear,instrumentLabel,allocationGroups,historyWindow,historyStats,balanceDrawdown,allocationConcentration} from '../app/model.mjs';
+import {parseAmount,registeredTotal,investmentCapacity,project,hitYear,instrumentLabel,allocationGroups,historyWindow,historyStats,balanceDrawdown,allocationConcentration,morningBrief} from '../app/model.mjs';
 test('missing and zero differ',()=>{assert.equal(parseAmount(''),null);assert.equal(parseAmount('0'),0);assert.equal(parseAmount('-1'),null);assert.equal(parseAmount('Infinity'),null);});
 test('additional assets require explicit no-duplicate confirmation',()=>{assert.equal(registeredTotal(30000000,[100,null],false),null);assert.equal(registeredTotal(30000000,[100,null],true),31000000);assert.equal(registeredTotal(30000000,[null],true),null);assert.equal(registeredTotal(null,[100],true),null);});
 test('income capacity can be negative',()=>{assert.equal(investmentCapacity(100,120),-20);assert.equal(investmentCapacity(100,null),null);});
@@ -38,4 +38,9 @@ test('observed balance drawdown uses only previous peaks and preserves gaps',()=
 test('concentration groups Nasdaq and reconciles the source total',()=>{
  const rows=[['VTI',40],['QQQ',10],['29313233',15],['89311265',5],['HDV',20],['DRAM',10]].map(([symbol,curr_jpy])=>({symbol,curr_jpy,stale:false,missing:false}));
  const c=allocationConcentration(rows,100);assert.equal(c.topPct,90);assert.equal(c.top[1].label,'NASDAQ100');assert.equal(c.groupCount,4);assert.equal(allocationConcentration(rows,110),null);
+});
+
+test('morning brief reconciles comparisons and excludes private or incomplete fields',()=>{
+ const s={date:'2026-12-05',total_jpy:100,complete:true,status:'ok',private_salary:'SENTINEL',holdings:[{symbol:'VTI',curr_jpy:80},{symbol:'QQQ',curr_jpy:20}],comparisons:{day:{base_date:'2026-12-04',base_jpy:80,gross_change_jpy:20,cash_flow_jpy:5,change_jpy:15,change_pct:18.75},week:{base_date:'2026-11-28',base_jpy:90,gross_change_jpy:10,cash_flow_jpy:0,change_jpy:999,change_pct:11.11}},dividends:{status:'partial',as_of:'2026-12-05',covered_count:1,holding_count:2,coverage_pct:80,covered_annual_jpy:3,annual_jpy:null,rows:[{symbol:'VTI',annual_jpy:3,secret:'SENTINEL'}]}};
+ const b=morningBrief(s);assert.equal(b.comparisons.day.change_jpy,15);assert.equal(b.comparisons.week,undefined);assert.equal(b.dividends.covered_annual_jpy,3);assert.equal(b.concentration.top_pct,100);assert.ok(!JSON.stringify(b).includes('SENTINEL'));assert.equal(morningBrief({...s,complete:false}),null);assert.equal(morningBrief({...s,dividends:{...s.dividends,coverage_pct:100}}).dividends,null);
 });
