@@ -290,6 +290,12 @@ def run(browser_type, name, device, url, out, source, full=False):
         expect(page.locator("#lookthroughResults .viz-donut")).to_be_visible()
         expect(page.locator("#lookthroughResults .viz-legend")).to_contain_text("未取得")
         expect(page.locator("#lookthroughResults")).not_to_contain_text("企業別TOP30")
+        partial["sources"]={"29313233":{"as_of":FIXTURE["date"],"proxy":"QQQ"}}
+        source.write_text(json.dumps({**FIXTURE,"lookthrough":partial},ensure_ascii=False),encoding="utf-8")
+        page.locator("#refresh").tap()
+        expect(page.locator("#lookthroughResults")).to_contain_text("代用 QQQ")
+        expect(page.locator("#lookthroughResults")).to_contain_text(FIXTURE["date"])
+        expect(page.locator("#lookthroughResults")).not_to_contain_text("企業別TOP30")
         partial["sectors"][0]["amount_jpy"]=13000000
         source.write_text(json.dumps({**FIXTURE,"lookthrough":partial},ensure_ascii=False),encoding="utf-8")
         page.locator("#refresh").tap()
