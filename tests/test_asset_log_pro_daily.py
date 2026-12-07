@@ -64,6 +64,20 @@ class DailyGateTest(unittest.TestCase):
         for month in ("2099-99","2026-11","2025-11"):
             bad=copy.deepcopy(d);bad["dividends"]["monthly"][-1]["month"]=month
             with self.assertRaises(ValueError):validate(bad,NOW)
+    def test_lookthrough_recomputed_and_rejects_private_or_invented_data(self):
+        from src.portfolio_lookthrough import build_lookthrough
+        d=fixture()
+        d["lookthrough"]=build_lookthrough(d)
+        validate(d,NOW)
+        for mutate in (lambda x:x.update(private="sentinel"),
+                       lambda x:x.update(covered_jpy=99),
+                       lambda x:x["positions"][0].update(amount_jpy=99),
+                       lambda x:x["sources"]["TEST"].update(private="sentinel")):
+            bad=copy.deepcopy(d)
+            mutate(bad["lookthrough"])
+            with self.assertRaises(ValueError):validate(bad,NOW)
+        d["lookthrough"]=None
+        with self.assertRaises(ValueError):validate(d,NOW)
     def test_no_rollback_or_conflicting_same_timestamp(self):
         d=fixture();old=copy.deepcopy(d);old["updated_at"]="2026-12-05T12:30:00+09:00"
         with self.assertRaises(ValueError):validate(d,NOW,old)
