@@ -1,23 +1,23 @@
-generated_at: 2026-12-05 12:59 JST
+generated_at: 2026-12-07 14:21 JST
 source: data.json（毎朝の自動取得結果）
-total_jpy: 34321166
-usdjpy: 160.935
+total_jpy: 34323215
+usdjpy: 160.949
 funds:
 - id: VTI
   name: VTI 全米株式ETF
   kind: etf
-  value_jpy: 11294499
+  value_jpy: 11295481
   share_pct: 32.91
 - id: VYM
   name: VYM 米国高配当ETF
   kind: etf
-  value_jpy: 8130147
+  value_jpy: 8130854
   share_pct: 23.69
 - id: 04311181
   name: iFreeNEXT FANG+
   kind: fund
   value_jpy: 3468171
-  share_pct: 10.11
+  share_pct: 10.1
 - id: '89311199'
   name: SBI・V・S&P500
   kind: fund
@@ -31,12 +31,12 @@ funds:
 - id: HDV
   name: HDV 米国高配当ETF
   kind: etf
-  value_jpy: 2452022
+  value_jpy: 2452235
   share_pct: 7.14
 - id: QQQ
   name: QQQ ナスダック100ETF
   kind: etf
-  value_jpy: 1685080
+  value_jpy: 1685226
   share_pct: 4.91
 - id: '89311265'
   name: SBI NASDAQ100
@@ -56,5 +56,5 @@ funds:
 - id: DRAM
   name: DRAM メモリ半導体ETF
   kind: etf
-  value_jpy: 6796
+  value_jpy: 6797
   share_pct: 0.02

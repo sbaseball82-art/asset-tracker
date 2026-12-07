@@ -42,7 +42,14 @@ def export_portfolio(source, dividend_feed=None):
     rows = []
     for category in ("stocks", "etf", "fund"):
         for symbol, row in (source.get(category) or {}).items():
-            rows.append({"category": category, "symbol": str(symbol), **pick(row, HOLDING_FIELDS)})
+            public = pick(row, HOLDING_FIELDS)
+            # Legacy successful ETF/fund records omit these flags. Normalize only
+            # absent keys in a complete healthy upstream snapshot, never null/true.
+            if source.get("complete") is True and source.get("status") == "ok" and isinstance(row, dict):
+                for flag in (("missing",) if category == "etf" else ("stale", "missing") if category == "fund" else ()):
+                    if flag not in row:
+                        public[flag] = False
+            rows.append({"category": category, "symbol": str(symbol), **public})
     return {
         "schema_version": 1,
         "attribution": analyze_attribution(source),
