@@ -1,22 +1,22 @@
 {
-  "date": "2026-12-07",
+  "date": "2026-12-08",
   "events": [
     {
-      "title": "U.S. productivity slows down in fourth quarter while unit labor costs accelerate",
+      "title": "Vance says Jensen Huang hearing shows Congress should strengthen export controls",
       "detail": "",
-      "dir": "down",
+      "dir": "flat",
       "cat": "指数"
     },
     {
-      "title": "Jobless claims stay low in latest week",
+      "title": "Treasury yields little changed ahead of Fed’s December meeting",
       "detail": "",
       "dir": "flat",
       "cat": "マクロ"
     },
     {
-      "title": "Trainline boosts guidance for the second time this year",
+      "title": "U.S. Navy reports 14 suicides among service members deployed with aircraft carriers since Iran war began",
       "detail": "",
-      "dir": "up",
+      "dir": "flat",
       "cat": "個別"
     }
   ]
