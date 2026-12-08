@@ -69,3 +69,29 @@ class ReviewedFeedTest(unittest.TestCase):
             p.write_text(json.dumps(invalid),encoding="utf-8")
             with self.assertRaises(ValueError):build(src,root/"invalid",reviewed_holdings=p)
             self.assertFalse((root/"invalid").exists())
+
+    def test_duplicate_json_keys_and_nonfinite_constants_are_rejected(self):
+        record=feed()["instruments"]["QQQ"]
+        digest=hashlib.sha256(json.dumps(record,sort_keys=True,separators=(",",":"),ensure_ascii=False,allow_nan=False).encode()).hexdigest()
+        manifest={"schema_version":1,"instruments":{"QQQ":{"record":record,
+            "review":{"permission_evidence":"synthetic test only","approved_for_public_derived_output":True,"reviewed_on":"2026-12-05"},
+            "sha256":digest}}}
+        valid=json.dumps(manifest)
+        cases=(
+            '{"schema_version":0,"schema_version":1,"instruments":{}}',
+            valid.replace('"approved_for_public_derived_output": true','"approved_for_public_derived_output": false, "approved_for_public_derived_output": true',1),
+            valid.replace('"weight_pct": 1','"weight_pct": 99, "weight_pct": 1',1),
+            valid.replace('"weight_pct": 1','"weight_pct": NaN, "weight_pct": 1',1),
+            valid.replace('"weight_pct": 1','"weight_pct": Infinity',1),
+            valid.replace('"weight_pct": 1','"weight_pct": -Infinity',1),
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            p=Path(tmp)/"feed.json"
+            p.write_text(valid,encoding="utf-8")
+            self.assertEqual(load_reviewed_feed(p),feed())
+            for raw in cases:
+                with self.subTest(raw=raw[:100]):
+                    self.assertNotEqual(raw,valid)
+                    p.write_text(raw,encoding="utf-8")
+                    with self.assertRaises(ValueError):
+                        load_reviewed_feed(p)
