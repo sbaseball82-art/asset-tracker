@@ -4,13 +4,25 @@ import json
 from pathlib import Path
 from src.portfolio_lookthrough import SOURCE_HOSTS, day, issuer_record, text
 
+def _unique_object(pairs):
+    """Reject ambiguous JSON before digest or permission checks."""
+    obj = {}
+    for key, value in pairs:
+        if key in obj:
+            raise ValueError("duplicate issuer JSON key")
+        obj[key] = value
+    return obj
+
+def _reject_constant(value):
+    raise ValueError("nonfinite issuer JSON constant")
+
 def load_reviewed_feed(path):
     if path is None:
         return None
     raw=Path(path).read_bytes()
     if len(raw)>12_000_000:
         raise ValueError("oversized issuer input")
-    manifest=json.loads(raw)
+    manifest=json.loads(raw, object_pairs_hook=_unique_object, parse_constant=_reject_constant)
     if not isinstance(manifest,dict) or set(manifest)!={"schema_version","instruments"} or type(manifest["schema_version"]) is not int or manifest["schema_version"]!=1 or not isinstance(manifest["instruments"],dict):
         raise ValueError("invalid reviewed feed manifest")
     records={}
