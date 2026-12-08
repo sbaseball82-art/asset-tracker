@@ -1,18 +1,10 @@
 [
  {
   "slot": 1,
-  "template_id": "T3",
-  "topic_tag": "semiconductor",
-  "ticker": "AVGO",
-  "score": 0.6059,
-  "headline": "ブロードコム大幅安 -8%"
- },
- {
-  "slot": 2,
-  "template_id": "T4",
+  "template_id": "T2",
   "topic_tag": "ai",
-  "ticker": "MSFT",
-  "score": 0.4899,
-  "headline": "マイクロソフト下落 -4%"
+  "ticker": "TSLA",
+  "score": 0.9202,
+  "headline": "テスラ急落 -10%"
  }
 ]

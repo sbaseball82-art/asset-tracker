@@ -1,0 +1,79 @@
+{
+ "date": "2026-12-07",
+ "generated_at": "2026-12-08T06:56:09",
+ "max_cards": 2,
+ "adopted": [
+  {
+   "ticker": "TSLA",
+   "name": "テスラ",
+   "theme": "ハイテク",
+   "headline": "テスラ急落 -10%",
+   "conclusion": "出来高2.3倍の急落は一時要因でなくシナリオ修正の動き",
+   "score": 0.9202,
+   "score_parts": {
+    "z": 0.289,
+    "volume": 0.1911,
+    "media": 0.2,
+    "sns": 0.1,
+    "holdings": 0.06,
+    "calendar": 0.0,
+    "global": 0.08,
+    "learn": 0.0
+   },
+   "n_media": 7,
+   "sns_heat": 1.0,
+   "slot": 1,
+   "template_id": "T2",
+   "topic_tag": "ai",
+   "numbers": [
+    {
+     "label": "テスラ 日次",
+     "value": "-10.4%",
+     "sub": "z=-3.3σ",
+     "source": "yfinance終値",
+     "asof": "2026-12-07"
+    },
+    {
+     "label": "出来高 20日比",
+     "value": "2.3倍",
+     "sub": "当日/平均",
+     "source": "yfinance出来高",
+     "asof": "2026-12-07"
+    },
+    {
+     "label": "6ヶ月騰落",
+     "value": "-10.0%",
+     "sub": "テスラ",
+     "source": "yfinance終値",
+     "asof": "2026-12-07"
+    },
+    {
+     "label": "S&P500 日次",
+     "value": "-1.0%",
+     "sub": "同日",
+     "source": "yfinance終値",
+     "asof": "2026-12-07"
+    },
+    {
+     "label": "SOX指数 日次",
+     "value": "-4.0%",
+     "sub": "同日",
+     "source": "yfinance終値",
+     "asof": "2026-12-07"
+    },
+    {
+     "label": "米10年利回り",
+     "value": "5.01%",
+     "sub": "2026-12-07",
+     "source": "米財務省",
+     "asof": "2026-12-07"
+    }
+   ],
+   "files": [
+    "/home/runner/work/asset-tracker/asset-tracker/morning-brief/out/2026-12-07_1.png",
+    "/home/runner/work/asset-tracker/asset-tracker/morning-brief/out/2026-12-07_1.txt"
+   ]
+  }
+ ],
+ "skipped": []
+}
