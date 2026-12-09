@@ -1,10 +1,10 @@
 [
  {
   "slot": 1,
-  "template_id": "T2",
-  "topic_tag": "ai",
-  "ticker": "TSLA",
-  "score": 0.9202,
-  "headline": "テスラ急落 -10%"
+  "template_id": "T5",
+  "topic_tag": "quiet",
+  "ticker": "^GSPC",
+  "score": null,
+  "headline": "材料待ち S&P500 +0.48%"
  }
 ]
