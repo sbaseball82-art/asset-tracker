@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {parseAmount,registeredTotal,investmentCapacity,project,hitYear,instrumentLabel,allocationGroups,historyWindow,historyStats,balanceDrawdown,allocationConcentration,morningBrief} from '../app/model.mjs';
+import {parseAmount,registeredTotal,investmentCapacity,project,requiredMonthlyYen,hitYear,instrumentLabel,allocationGroups,historyWindow,historyStats,balanceDrawdown,allocationConcentration,morningBrief} from '../app/model.mjs';
 test('missing and zero differ',()=>{assert.equal(parseAmount(''),null);assert.equal(parseAmount('0'),0);assert.equal(parseAmount('-1'),null);assert.equal(parseAmount('Infinity'),null);});
 test('additional assets require explicit no-duplicate confirmation',()=>{assert.equal(registeredTotal(30000000,[100,null],false),null);assert.equal(registeredTotal(30000000,[100,null],true),31000000);assert.equal(registeredTotal(30000000,[null],true),null);assert.equal(registeredTotal(null,[100],true),null);});
 test('income capacity can be negative',()=>{assert.equal(investmentCapacity(100,120),-20);assert.equal(investmentCapacity(100,null),null);});
@@ -43,4 +43,13 @@ test('concentration groups Nasdaq and reconciles the source total',()=>{
 test('morning brief reconciles comparisons and excludes private or incomplete fields',()=>{
  const s={date:'2026-12-05',total_jpy:100,complete:true,status:'ok',private_salary:'SENTINEL',holdings:[{symbol:'VTI',curr_jpy:80},{symbol:'QQQ',curr_jpy:20}],comparisons:{day:{base_date:'2026-12-04',base_jpy:80,gross_change_jpy:20,cash_flow_jpy:5,change_jpy:15,change_pct:18.75},week:{base_date:'2026-11-28',base_jpy:90,gross_change_jpy:10,cash_flow_jpy:0,change_jpy:999,change_pct:11.11}},dividends:{status:'partial',as_of:'2026-12-05',covered_count:1,holding_count:2,coverage_pct:80,covered_annual_jpy:3,annual_jpy:null,rows:[{symbol:'VTI',annual_jpy:3,secret:'SENTINEL'}]}};
  const b=morningBrief(s);assert.equal(b.comparisons.day.change_jpy,15);assert.equal(b.comparisons.week,undefined);assert.equal(b.dividends.covered_annual_jpy,3);assert.equal(b.concentration.top_pct,100);assert.ok(!JSON.stringify(b).includes('SENTINEL'));assert.equal(morningBrief({...s,complete:false}),null);assert.equal(morningBrief({...s,dividends:{...s.dividends,coverage_pct:100}}).dividends,null);
+});
+
+test('monthly goal contributions use effective annual rate and end-of-month payments',()=>{
+ assert.equal(requiredMonthlyYen(30000000,100000000,0,10),583334);
+ assert.equal(requiredMonthlyYen(100000000,100000000,0,10),0);
+ assert.equal(requiredMonthlyYen(100000000,100000000,-5,10)>0,true);
+ const payment=requiredMonthlyYen(30000000,100000000,5,20),m=Math.pow(1.05,1/12),future=p=>{let v=30000000;for(let i=0;i<240;i++)v=v*m+p;return v;};
+ assert.ok(future(payment)>=100000000);assert.ok(future(payment-1)<100000000);
+ for(const args of [[null,1e8,5,10],[0,1e8,31,10],[0,1e8,5,0],[0,1e8,5,51],[0,1e8,5,1.5]])assert.equal(requiredMonthlyYen(...args),null);
 });

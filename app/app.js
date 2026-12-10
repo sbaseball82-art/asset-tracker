@@ -1,7 +1,7 @@
 import {groupedValues,donut,ring,linePlot,monthlyBars,allocationPercent,postGraphic} from './charts.mjs';
 import {emptyIncome,validateIncome,summarizeIncome,dividendScenario} from './income.mjs';
 import {MAX_BACKUP_BYTES,parseEnvelope,seal,unseal} from './private-storage.mjs';
-import {finite,validAmount,parseAmount,registeredTotal,investmentCapacity,project,hitYear,instrumentLabel,allocationGroups,historyWindow,historyStats,balanceDrawdown,allocationConcentration,morningBrief} from './model.mjs';
+import {finite,validAmount,parseAmount,registeredTotal,investmentCapacity,project,requiredMonthlyYen,hitYear,instrumentLabel,allocationGroups,historyWindow,historyStats,balanceDrawdown,allocationConcentration,morningBrief} from './model.mjs';
 const $=id=>document.getElementById(id), yen=v=>finite(v)?Math.round(v).toLocaleString('ja-JP')+'円':'未確認', man=v=>finite(v)?v.toLocaleString('ja-JP',{maximumFractionDigits:2})+'万円':'未確認', sign=v=>finite(v)?(v>0?'+':'')+yen(v):'未確認', pct=v=>finite(v)?v.toFixed(2)+'%':'未確認';
 const set=(id,v)=>{$(id).textContent=v;}, el=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
 function line(parent,label,value){const e=el('div');e.className='line';e.append(el('span',label),el('strong',value));parent.append(e);}
@@ -27,6 +27,12 @@ function updatePlan(){
  linePlot(box,out.slice(0,31).map((v,i)=>({x:i,y:v,label:i+'年'})),{label:'資産形成の30年間試算',step:1,zero:true,marks:[0,10,20,30].map(i=>({x:i,label:i+'年'}))});
  for(const target of [1e8,2e8,3e8]){const hit=hitYear(out,target);line(box,(target/1e8)+'億円',hit===null?'50年以内未到達':hit===0?'到達済み':hit+'年後');}
  for(const n of [5,10,20,30])line(box,n+'年後の試算',yen(out[n]));
+ box.append(el('h3','目標別の必要月額'));
+ box.append(el('small','現在の開始資産・仮定利回りから逆算。毎月末の均等入金、年利を実効月利に換算。年間追加投資額とは別の試算です。税・費用なし。'));
+ for(const years of [10,20,30])for(const target of [1e8,2e8,3e8]){
+  const required=requiredMonthlyYen(start,target,r,years);
+  line(box,years+'年で'+target/1e8+'億円',required===null?'未算出':yen(required)+'/月');
+ }
 }
 let historyDays=90,allocationMode='grouped',riskDays=90;
 function renderChart(){
@@ -206,6 +212,7 @@ function renderRiskHistory(){
  linePlot(box,result.points,{label:'記録上の評価額下落幅（％、入出金含む）',step:1,zero:true,formatValue:fmt,formatTick:fmt});
  box.append(el('small',result.from+' ～ '+result.to+' ／ '+result.count+'件。欠損日は線をつなぎません。'));
 }
+// Deferred: kept for future review; not called by the public application.
 function renderLookthrough(ok){
  const status=$('lookthroughStatus'),box=$('lookthroughResults');status.replaceChildren();box.replaceChildren();
  const r=data?.lookthrough;
@@ -275,7 +282,7 @@ function render(){
  const quick=$('homeComparisons');quick.replaceChildren();for(const [key,label] of [['week','週間・概算拠出調整後'],['month','月間・概算拠出調整後']]){const item=el('div'),value=ok?data.comparisons?.[key]:null;const amount=el('strong',value?sign(value.change_jpy):'未確認');if(finite(value?.change_jpy))amount.className=value.change_jpy>=0?'positive':'negative';item.append(el('small',label),amount,el('small',pct(value?.change_pct)));quick.append(item);}
  const goals=$('goals');goals.replaceChildren();const rings=el('div');rings.className='viz-rings';for(const target of [1e8,2e8,3e8])ring(rings,ok?total:null,target,target/1e8+'億円',ok?'残り '+yen(Math.max(0,target-total)):'未確認');goals.append(rings);
  const comps=$('comparisons');comps.replaceChildren();for(const [k,l] of [['day','前日'],['week','先週'],['month','先月'],['ytd','年初来']]){const c=ok?data.comparisons?.[k]:null;line(comps,l,c?sign(c.change_jpy)+' / '+pct(c.change_pct):'未確認');if(c){line(comps,'　総額差 / 概算拠出',sign(c.gross_change_jpy)+' / '+sign(c.cash_flow_jpy));}}
- renderAttribution(ok);renderDividends(ok);renderIncome();try{renderLookthrough(ok);}catch(e){$('lookthroughResults').replaceChildren();set('lookthroughStatus','構成データの表示を保留します。');}
+ renderAttribution(ok);renderDividends(ok);renderIncome();
  const holdings=$('holdings');holdings.replaceChildren();const rows=Array.isArray(data?.holdings)?data.holdings:[];for(const r of [...rows].sort((a,b)=>(b.curr_jpy??-1)-(a.curr_jpy??-1))){line(holdings,r.category==='fund'?(displaySymbol(r.symbol)===r.name?r.name:displaySymbol(r.symbol)+' / '+r.name):r.symbol+' / '+r.name,(r.stale?'旧価格 ':'')+yen(r.curr_jpy)+' · '+pct(r.change_pct)+' · '+(r.curr_date||'日付不明'));}
  renderAllocation(ok,total,rows);renderRisk(ok,total,rows);
  if(!rows.length)holdings.append(el('p','保有銘柄データ未取得'));
