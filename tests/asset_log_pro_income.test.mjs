@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {emptyIncome,validateIncome,summarizeIncome,dividendScenario,validDate} from '../app/income.mjs';
+import {emptyIncome,validateIncome,summarizeIncome,monthlyIncome,dividendScenario,validDate} from '../app/income.mjs';
 import {seal,unseal} from '../app/private-storage.mjs';
 const receipt={date:'2026-12-01',symbol:'HDV',account:'NISA',kind:'income',gross:1000,net:900};
 test('actual income excludes capital/unknown and separates accounts',()=>{
@@ -19,4 +19,19 @@ test('encrypted ledger roundtrip and legacy compatibility',async()=>{
  const plain={...old,income:{receipts:[receipt],schedules:[{symbol:'HDV',ex:'2026-12-15',pay:null}]}};
  const raw=await seal(plain,pass,ids);assert.ok(!raw.includes('HDV'));assert.deepEqual(await unseal(raw,pass,ids),plain);
  assert.deepEqual(await unseal(await seal(old,pass,ids),pass,ids),old);
+});
+
+test('monthly receipt summary keeps unrecorded months distinct and excludes capital',()=>{
+ const rows=[receipt,{...receipt,date:'2026-12-02',net:0},{...receipt,date:'2026-01-01',net:600,gross:null},{...receipt,date:'2026-02-01',kind:'capital',net:300},{...receipt,date:'2025-12-01',net:700}];
+ const m=monthlyIncome(rows,'2026');
+ assert.equal(m.length,12);
+ assert.deepEqual(m[0],{month:1,net:600,gross:null,count:1,other:null});
+ assert.deepEqual(m[1],{month:2,net:null,gross:null,count:0,other:300});
+ assert.deepEqual(m[2],{month:3,net:null,gross:null,count:0,other:null});
+ assert.deepEqual(m[11],{month:12,net:900,gross:2000,count:2,other:null});
+ assert.equal(m.reduce((s,x)=>s+(x.net??0),0),summarizeIncome(rows,'2026').net);
+ assert.equal(monthlyIncome([{...receipt,net:0}],'2026')[11].net,0);
+ assert.equal(monthlyIncome(rows,'2026x'),null);
+ assert.equal(monthlyIncome(rows,'0000'),null);
+ assert.equal(monthlyIncome([{...receipt,net:-1}],'2026'),null);
 });
