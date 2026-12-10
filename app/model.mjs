@@ -17,6 +17,14 @@ export function project(baseYen, annualMan, ratePct, years=50) {
   for(let i=1;i<=years;i++) out.push(out[i-1]*(1+ratePct/100)+annualMan*10000);
   return out;
 }
+// Required equal month-end payments to reach a terminal balance, not a forecast.
+export function requiredMonthlyYen(baseYen,targetYen,ratePct,years){
+ if(!validAmount(baseYen)||!validAmount(targetYen)||!finite(ratePct)||ratePct< -50||ratePct>30||!Number.isInteger(years)||years<1||years>50)return null;
+ const factor=Math.pow(1+ratePct/100,1/12);
+ let balance=baseYen,annuity=0;
+ for(let i=0;i<years*12;i++){balance*=factor;annuity=annuity*factor+1;}
+ return Math.ceil(Math.max(0,targetYen-balance)/annuity);
+}
 export function hitYear(series,target) {
   if (!Array.isArray(series)||!validAmount(target)) return null;
   const i=series.findIndex(v=>finite(v)&&v>=target);return i<0?null:i;
