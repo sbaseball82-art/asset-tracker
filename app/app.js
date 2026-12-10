@@ -1,5 +1,5 @@
 import {groupedValues,donut,ring,linePlot,monthlyBars,allocationPercent,postGraphic} from './charts.mjs';
-import {emptyIncome,validateIncome,summarizeIncome,dividendScenario} from './income.mjs';
+import {emptyIncome,validateIncome,summarizeIncome,monthlyIncome,dividendScenario} from './income.mjs';
 import {MAX_BACKUP_BYTES,parseEnvelope,seal,unseal} from './private-storage.mjs';
 import {finite,validAmount,parseAmount,registeredTotal,investmentCapacity,project,requiredMonthlyYen,hitYear,instrumentLabel,allocationGroups,historyWindow,historyStats,balanceDrawdown,allocationConcentration,morningBrief} from './model.mjs';
 const $=id=>document.getElementById(id), yen=v=>finite(v)?Math.round(v).toLocaleString('ja-JP')+'円':'未確認', man=v=>finite(v)?v.toLocaleString('ja-JP',{maximumFractionDigits:2})+'万円':'未確認', sign=v=>finite(v)?(v>0?'+':'')+yen(v):'未確認', pct=v=>finite(v)?v.toFixed(2)+'%':'未確認';
@@ -137,6 +137,22 @@ function renderIncome(){
  if(exp!==null&&exp>0&&s.net!==null){const r=el('div');r.className='viz-rings single';ring(r,s.net,exp*10000,'生活費カバー率','記録済み分');box.append(r);}
  box.append(el('small','年間支出・現金確保額を分母に使用。記録済み分のみ。年途中・未入力分があり得ます。'));
  const actual=el('div');goalRows(actual,s.net,'税引後・記録済み実績の目標進捗');box.append(actual);
+ const monthly=$('incomeMonthly');monthly.replaceChildren();
+ const months=$('incomeYear').validity.valid?monthlyIncome(income.receipts,year):null;
+ if(!months)monthly.append(el('p','有効な集計年を入力してください。'));
+ else{
+  const peak=Math.max(1,...months.map(m=>m.net??0));
+  for(const m of months){
+   const row=el('div');row.dataset.month=String(m.month).padStart(2,'0');
+   line(row,m.month+'月・税引後',m.net===null?'未記録':yen(m.net));
+   if(m.net!==null){
+    const p=el('progress');p.max=peak;p.value=m.net;p.setAttribute('aria-label',m.month+'月の記録済み税引後配当');row.append(p);
+    line(row,'税引前（全'+m.count+'件）',yen(m.gross));
+   }
+   if(m.other!==null)line(row,'元本払戻・区分不明（除外）',yen(m.other));
+   monthly.append(row);
+  }
+ }
  const growth=$('incomeGrowth');growth.replaceChildren();
  if(!s.years.length)growth.append(el('p','入金実績を追加すると年別グラフが表示されます。'));
  linePlot(growth,s.years.map(([y,v])=>({x:Number(y),y:v,label:y+'年'})),{label:'年別の税引後配当記録（未登録年は接続しない）',step:1,zero:true});
