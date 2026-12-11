@@ -69,3 +69,17 @@ test('public response selection uses newest source, not newest healthy source',(
  assert.deepEqual(selectPublicSnapshot(null,raw,now),{data:raw,local:true});
  assert.equal(selectPublicSnapshot(null,null,now),null);
 });
+
+test('consecutive partial failures cannot restore older healthy values or erase newer degraded data',()=>{
+ const now=Date.parse('2026-12-12T00:00:00Z');
+ const older={updated_at:'2026-12-11T10:00:00Z',status:'ok'};
+ const newer={updated_at:'2026-12-11T11:00:00Z',status:'degraded'};
+ const accepted=selectPublicSnapshot(older,newer,now).data;
+ assert.deepEqual(selectPublicSnapshot(older,null,now,accepted),{data:newer,local:false,retained:true});
+ assert.equal(selectPublicSnapshot(null,null,now,accepted),null);
+ assert.deepEqual(selectPublicSnapshot(older,null,now,accepted),{data:newer,local:false,retained:true});
+ const healthy={updated_at:'2026-12-11T12:00:00Z',status:'ok'};
+ assert.deepEqual(selectPublicSnapshot(healthy,null,now,accepted),{data:healthy,local:false});
+ assert.deepEqual(selectPublicSnapshot(older,null,now,healthy),{data:healthy,local:false,retained:true});
+ assert.deepEqual(selectPublicSnapshot({...newer,status:'ok'},null,now,newer),{data:newer,local:false,retained:true});
+});

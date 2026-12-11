@@ -14,11 +14,16 @@ export function publicSnapshotFresh(snapshot,now=Date.now()){
 }
 // Prefer the newest timestamp, including degraded snapshots: never hide a newer
 // failure behind an older healthy response. Invalid/future stamps cannot win.
-export function selectPublicSnapshot(raw,local,now=Date.now()){
+export function selectPublicSnapshot(raw,local,now=Date.now(),previous=null){
  const stamp=s=>{const t=publicStamp(s?.updated_at);return Number.isFinite(t)&&t<=now+3600000?t:-Infinity;};
- if(!raw)return local?{data:local,local:true}:null;
- if(!local)return {data:raw,local:false};
- return stamp(local)>stamp(raw)?{data:local,local:true}:{data:raw,local:false};
+ if(!raw&&!local)return null; // A total network failure must not appear successful.
+ let selected=!raw||(local&&stamp(local)>stamp(raw))?{data:local,local:true}:{data:raw,local:false};
+ // Keep the previously accepted timestamp across partial failures, including
+ // a degraded snapshot. Equal millisecond timestamps must not erase a failure.
+ if(previous&&Number.isFinite(stamp(previous))&&(stamp(previous)>stamp(selected.data)||
+   (stamp(previous)===stamp(selected.data)&&previous.status==='degraded'&&selected.data.status!=='degraded')))
+  selected={data:previous,local:false,retained:true};
+ return selected;
 }
 export function registeredTotal(publicYen, amountsMan, confirmed) {
   if (!validAmount(publicYen) || !confirmed || !Array.isArray(amountsMan) || amountsMan.some(v=>v!==null&&!validAmount(v))) return null;

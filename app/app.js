@@ -8,7 +8,7 @@ function line(parent,label,value){const e=el('div');e.className='line';e.append(
 const assetTypes=['現金（手元）','預金','NISA（公開分を除く）','iDeCo（公開分を除く）','企業型DC（公開分を除く）','その他投資（公開分を除く）'];
 assetTypes.forEach((label,i)=>{const l=el('label',label+'（万円）');const inp=el('input');inp.id='asset'+i;inp.type='number';inp.inputMode='decimal';inp.min='0';inp.max='10000000';inp.step='any';inp.placeholder='未登録';l.append(inp);$('assets').append(l);});
 const ids=[...assetTypes.map((_,i)=>'asset'+i),'gross','net','expenses','annual','rate','base'];
-let data=null,postText='',aiText='',refreshId=0,graphicURL=null,graphicDate=null,graphicTimer=null;
+let data=null,lastAcceptedPublic=null,postText='',aiText='',refreshId=0,graphicURL=null,graphicDate=null,graphicTimer=null;
 function snapshotFresh(){return publicSnapshotFresh(data);}
 function current(){return data?.complete===true&&data.status==='ok'&&snapshotFresh()&&validAmount(data.total_jpy)?data.total_jpy:null;}
 function updatePlan(){
@@ -334,16 +334,21 @@ async function fetchPublic(url){
  finally{clearTimeout(timer);}
 }
 async function refresh(){const id=++refreshId;try{
- let next,fallback=false;
+ let next,fallback=false,retained=false,production=false;
  if(location.hostname==='sbaseball82-art.github.io'&&location.pathname.startsWith('/asset-tracker/asset-log-pro/')){
-  const [raw,local]=await Promise.all([
+  production=true;
+   const [raw,local]=await Promise.all([
     fetchPublic('https://raw.githubusercontent.com/sbaseball82-art/asset-tracker/gh-pages/asset-log-pro/data/portfolio.json').catch(()=>null),
     fetchPublic('./data/portfolio.json').catch(()=>null)
    ]);
-   const selected=selectPublicSnapshot(raw,local);if(!selected)throw Error('unavailable');
-   next=selected.data;fallback=selected.local;
+   const selected=selectPublicSnapshot(raw,local,Date.now(),lastAcceptedPublic);if(!selected)throw Error('unavailable');
+   next=selected.data;fallback=selected.local;retained=selected.retained===true;
  }else next=await fetchPublic('./data/portfolio.json');
- if(id!==refreshId)return;data=next;render();if(fallback&&current()!==null)set('status','公開時点データを反映（取得日時を確認）');
+ if(id!==refreshId)return;
+  if(production&&Number.isFinite(publicStamp(next.updated_at))&&publicStamp(next.updated_at)<=Date.now()+3600000)lastAcceptedPublic=next;
+  data=next;render();
+  if(retained&&current()!==null)set('status','前回確認データを維持（取得日時を確認）');
+  else if(fallback&&current()!==null)set('status','公開時点データを反映（取得日時を確認）');
  }catch(e){if(id!==refreshId)return;data=null;render();set('status','取得失敗・要確認');}}
 for(const b of document.querySelectorAll('nav button'))b.addEventListener('click',()=>{for(const s of document.querySelectorAll('main>section'))s.hidden=s.id!==b.dataset.tab;for(const n of document.querySelectorAll('nav button'))n.removeAttribute('aria-current');b.setAttribute('aria-current','page');window.scrollTo(0,0);});
 $('openDividends').addEventListener('click',()=>{document.querySelector('nav button[data-tab="analysis"]').click();$('dividendDetailCard').scrollIntoView({block:'start'});});
