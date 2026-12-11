@@ -2,6 +2,24 @@
 export const finite = v => typeof v === 'number' && Number.isFinite(v);
 export const validAmount = v => finite(v) && v >= 0 && v <= 1e11;
 export const parseAmount = v => typeof v === 'string' && v.trim() !== '' && validAmount(Number(v)) ? Number(v) : null;
+// Python emits microseconds; normalize to the ECMAScript millisecond ISO format.
+export function publicStamp(value){
+ const m=typeof value==='string'&&value.match(/^(\d{4}-\d{2}-\d{2})T([01]\d|2[0-3]):([0-5]\d):([0-5]\d)(?:\.(\d{1,6}))?(Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/);
+ if(!m||dayStamp(m[1])===null)return NaN;
+ return Date.parse(m[1]+'T'+m[2]+':'+m[3]+':'+m[4]+'.'+(m[5]||'').padEnd(3,'0').slice(0,3)+m[6]);
+}
+export function publicSnapshotFresh(snapshot,now=Date.now()){
+ const age=now-publicStamp(snapshot?.updated_at);
+ return Number.isFinite(age)&&age>=-3600000&&age<=4*86400000;
+}
+// Prefer the newest timestamp, including degraded snapshots: never hide a newer
+// failure behind an older healthy response. Invalid/future stamps cannot win.
+export function selectPublicSnapshot(raw,local,now=Date.now()){
+ const stamp=s=>{const t=publicStamp(s?.updated_at);return Number.isFinite(t)&&t<=now+3600000?t:-Infinity;};
+ if(!raw)return local?{data:local,local:true}:null;
+ if(!local)return {data:raw,local:false};
+ return stamp(local)>stamp(raw)?{data:local,local:true}:{data:raw,local:false};
+}
 export function registeredTotal(publicYen, amountsMan, confirmed) {
   if (!validAmount(publicYen) || !confirmed || !Array.isArray(amountsMan) || amountsMan.some(v=>v!==null&&!validAmount(v))) return null;
   const known=amountsMan.filter(validAmount);

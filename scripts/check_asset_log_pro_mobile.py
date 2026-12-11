@@ -176,6 +176,8 @@ def run(browser_type, name, device, url, out, source, full=False):
         check_page(page, "plan")
         page.locator("#asset0").fill("1234.56")
         expect(page.locator("#privateTotal")).to_have_text("算出保留")
+        expect(page.locator("#privateCoverage")).to_contain_text("公開投資資産のみ：30,000,000円")
+        expect(page.locator("#privateCoverage")).to_contain_text("重複確認が必要")
         page.locator("#verified").check()
         expect(page.locator("#privateTotal")).to_have_text("42,345,600円")
         page.locator("#asset0").fill("100")
