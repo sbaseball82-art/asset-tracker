@@ -33,3 +33,22 @@ export function dividendScenario(initial,yieldPct,growthPct,reinvestPct){
  const out=[initial];for(let n=1;n<=20;n++)out.push(out[n-1]*(1+growthPct/100+yieldPct/100*reinvestPct/100));
  return out.every(Number.isFinite)?out:null;
 }
+
+// Monthly actual receipts; no records is unknown, not a zero payment.
+export function monthlyIncome(receipts,year){
+ if(typeof year!=='string'||!/^\d{4}$/.test(year)||Number(year)<1900)return null;
+ let valid;
+ try{valid=validateIncome({receipts,schedules:[]}).receipts;}catch{return null;}
+ const months=Array.from({length:12},(_,i)=>({month:i+1,net:null,gross:null,count:0,other:null}));
+ const missingGross=new Set();
+ for(const r of valid){
+  if(r.date.slice(0,4)!==year)continue;
+  const m=months[Number(r.date.slice(5,7))-1];
+  if(r.kind!=='income'){m.other=(m.other??0)+r.net;continue;}
+  m.count++;m.net=(m.net??0)+r.net;
+  if(r.gross===null)missingGross.add(m.month);
+  else m.gross=(m.gross??0)+r.gross;
+ }
+ for(const m of months)if(missingGross.has(m.month))m.gross=null;
+ return months;
+}
