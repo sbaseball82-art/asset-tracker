@@ -1,0 +1,18 @@
+[
+ {
+  "slot": 1,
+  "template_id": "T1",
+  "topic_tag": "macro",
+  "ticker": "^GSPC",
+  "score": 0.6614,
+  "headline": "S&P500下落 -3%"
+ },
+ {
+  "slot": 2,
+  "template_id": "T4",
+  "topic_tag": "macro",
+  "ticker": "^DJI",
+  "score": 0.6574,
+  "headline": "NYダウ下落 -3%"
+ }
+]

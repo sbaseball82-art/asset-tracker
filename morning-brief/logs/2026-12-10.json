@@ -1,0 +1,150 @@
+{
+ "date": "2026-12-10",
+ "generated_at": "2026-12-11T10:39:46",
+ "max_cards": 2,
+ "adopted": [
+  {
+   "ticker": "^GSPC",
+   "name": "S&P500",
+   "theme": "指数",
+   "headline": "S&P500下落 -3%",
+   "conclusion": "S&P500のz=-2.2σは指数見通しの修正を示唆",
+   "score": 0.6614,
+   "score_parts": {
+    "z": 0.195,
+    "volume": 0.0865,
+    "media": 0.2,
+    "sns": 0.0,
+    "holdings": 0.1,
+    "calendar": 0.0,
+    "global": 0.08,
+    "learn": 0.0
+   },
+   "n_media": 16,
+   "sns_heat": 0.0,
+   "slot": 1,
+   "template_id": "T1",
+   "topic_tag": "macro",
+   "numbers": [
+    {
+     "label": "S&P500 日次",
+     "value": "-2.9%",
+     "sub": "z=-2.2σ",
+     "source": "yfinance終値",
+     "asof": "2026-12-10"
+    },
+    {
+     "label": "出来高 20日比",
+     "value": "1.0倍",
+     "sub": "当日/平均",
+     "source": "yfinance出来高",
+     "asof": "2026-12-10"
+    },
+    {
+     "label": "6ヶ月騰落",
+     "value": "-4.7%",
+     "sub": "S&P500",
+     "source": "yfinance終値",
+     "asof": "2026-12-10"
+    },
+    {
+     "label": "SOX指数 日次",
+     "value": "-4.7%",
+     "sub": "同日",
+     "source": "yfinance終値",
+     "asof": "2026-12-10"
+    },
+    {
+     "label": "米10年金利 日次",
+     "value": "-0.2%",
+     "sub": "同日",
+     "source": "yfinance終値",
+     "asof": "2026-12-10"
+    },
+    {
+     "label": "米10年利回り",
+     "value": "4.93%",
+     "sub": "2026-12-10",
+     "source": "米財務省",
+     "asof": "2026-12-10"
+    }
+   ],
+   "files": [
+    "/home/runner/work/asset-tracker/asset-tracker/morning-brief/out/2026-12-10_1.png",
+    "/home/runner/work/asset-tracker/asset-tracker/morning-brief/out/2026-12-10_1.txt"
+   ]
+  },
+  {
+   "ticker": "^DJI",
+   "name": "NYダウ",
+   "theme": "指数",
+   "headline": "NYダウ下落 -3%",
+   "conclusion": "z=-2.9σは通常の値動きの外。前提が変わった可能性",
+   "score": 0.6574,
+   "score_parts": {
+    "z": 0.2557,
+    "volume": 0.0717,
+    "media": 0.2,
+    "sns": 0.0,
+    "holdings": 0.05,
+    "calendar": 0.0,
+    "global": 0.08,
+    "learn": 0.0
+   },
+   "n_media": 12,
+   "sns_heat": 0.0,
+   "slot": 2,
+   "template_id": "T4",
+   "topic_tag": "macro",
+   "numbers": [
+    {
+     "label": "NYダウ 日次",
+     "value": "-3.1%",
+     "sub": "z=-2.9σ",
+     "source": "yfinance終値",
+     "asof": "2026-12-10"
+    },
+    {
+     "label": "出来高 20日比",
+     "value": "0.9倍",
+     "sub": "当日/平均",
+     "source": "yfinance出来高",
+     "asof": "2026-12-10"
+    },
+    {
+     "label": "6ヶ月騰落",
+     "value": "-3.3%",
+     "sub": "NYダウ",
+     "source": "yfinance終値",
+     "asof": "2026-12-10"
+    },
+    {
+     "label": "S&P500 日次",
+     "value": "-2.9%",
+     "sub": "同日",
+     "source": "yfinance終値",
+     "asof": "2026-12-10"
+    },
+    {
+     "label": "SOX指数 日次",
+     "value": "-4.7%",
+     "sub": "同日",
+     "source": "yfinance終値",
+     "asof": "2026-12-10"
+    },
+    {
+     "label": "米10年利回り",
+     "value": "4.93%",
+     "sub": "2026-12-10",
+     "source": "米財務省",
+     "asof": "2026-12-10"
+    }
+   ],
+   "files": [
+    "/home/runner/work/asset-tracker/asset-tracker/morning-brief/out/2026-12-10_2.png",
+    "/home/runner/work/asset-tracker/asset-tracker/morning-brief/out/2026-12-10_2.txt"
+   ]
+  }
+ ],
+ "skipped": []
+}
