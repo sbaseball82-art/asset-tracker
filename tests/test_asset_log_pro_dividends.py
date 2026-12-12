@@ -80,6 +80,31 @@ class DividendTest(unittest.TestCase):
         self.assertEqual(len(f["instruments"]["HDV"]["events"]),8)
         self.assertEqual(sum(x["amount"] for x in f["instruments"]["8931224C"]["events"]),370)
         self.assertEqual(merge_verified_snapshot({"as_of":"2026-12-06","is_sample":False,"instruments":{}})["instruments"],{})
+    def test_dec11_review_covers_distributing_fund_and_verified_zero_only(self):
+        f=merge_verified_snapshot({"as_of":"2026-12-11","is_sample":False,"instruments":{}})
+        self.assertEqual(set(f["instruments"]),{"HDV","8931224C","FTNT","29313233","89311199","04311181","79314186","89311265","VYM","VTI","QQQ"})
+        self.assertEqual(f["instruments"]["8931224C"]["unit_size"],10000)
+        self.assertEqual(f["instruments"]["HDV"]["period_end"],"2026-12-11")
+        self.assertAlmostEqual(sum(x["amount"] for x in f["instruments"]["HDV"]["events"]),1.023042)
+        self.assertTrue(f["instruments"]["89311265"]["zero_confirmed"])
+        for symbol,total in (("VYM",3.6755),("VTI",3.9482),("QQQ",3.09182)):
+            self.assertAlmostEqual(sum(x["amount"] for x in f["instruments"][symbol]["events"]),total)
+        self.assertNotIn("DRAM",f["instruments"])
+        self.assertEqual(merge_verified_snapshot({"as_of":"2026-12-12","is_sample":False,"instruments":{}})["instruments"],{})
+        p={"date":"2026-12-11","complete":True,"status":"ok","total_jpy":200000,
+           "fx":{"rate":150,"curr_date":"2026-12-11","stale":False},
+           "etf":{"HDV":{"curr_jpy":100000,"shares":10}},
+           "fund":{"8931224C":{"curr_jpy":50000,"units":20000},"29313233":{"curr_jpy":50000,"units":10000}}}
+        f["schema_version"]=1
+        a=analyze_dividends(p,f)
+        self.assertEqual(a["annual_jpy"],2275)
+        self.assertEqual(a["coverage_pct"],100)
+        self.assertEqual(sum(m["covered_jpy"] for m in a["monthly"]),2275)
+        self.assertEqual(next(r["annual_jpy"] for r in a["rows"] if r["symbol"]=="29313233"),0)
+    def test_dec11_zero_review_does_not_override_positive_live_history(self):
+        live={"events":[{"ex_date":"2026-12-01","amount":1}]}
+        f=merge_verified_snapshot({"as_of":"2026-12-11","is_sample":False,"instruments":{"FTNT":live}})
+        self.assertEqual(f["instruments"]["FTNT"],live)
     def test_leap_day(self):
         self.assertEqual(year_start(date(2024,2,29)),date(2023,3,1))
 if __name__=="__main__":

@@ -75,7 +75,12 @@ def collect(portfolio):
             except Exception:
                 # No zero fallback and no raw response/credential logs.
                 print(f"未取得: {symbol}",file=sys.stderr)
-    return merge_verified_snapshot(result)
+    result=merge_verified_snapshot(result)
+    missing=sorted({symbol for kind in ("stocks","etf","fund")
+                    for symbol in (portfolio.get(kind) or {})}-set(result["instruments"]))
+    if missing:
+        print("配当・分配金未確認（ゼロではない）: "+", ".join(missing),file=sys.stderr)
+    return result
 
 
 def main():
