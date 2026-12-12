@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {parseAmount,registeredTotal,investmentCapacity,project,requiredMonthlyYen,hitYear,instrumentLabel,allocationGroups,historyWindow,historyStats,balanceDrawdown,allocationConcentration,morningBrief} from '../app/model.mjs';
+import {parseAmount,publicStamp,publicSnapshotFresh,selectPublicSnapshot,registeredTotal,investmentCapacity,project,requiredMonthlyYen,hitYear,instrumentLabel,allocationGroups,historyWindow,historyStats,balanceDrawdown,allocationConcentration,morningBrief} from '../app/model.mjs';
 test('missing and zero differ',()=>{assert.equal(parseAmount(''),null);assert.equal(parseAmount('0'),0);assert.equal(parseAmount('-1'),null);assert.equal(parseAmount('Infinity'),null);});
 test('additional assets require explicit no-duplicate confirmation',()=>{assert.equal(registeredTotal(30000000,[100,null],false),null);assert.equal(registeredTotal(30000000,[100,null],true),31000000);assert.equal(registeredTotal(30000000,[null],true),null);assert.equal(registeredTotal(null,[100],true),null);});
 test('income capacity can be negative',()=>{assert.equal(investmentCapacity(100,120),-20);assert.equal(investmentCapacity(100,null),null);});
@@ -52,4 +52,34 @@ test('monthly goal contributions use effective annual rate and end-of-month paym
  const payment=requiredMonthlyYen(30000000,100000000,5,20),m=Math.pow(1.05,1/12),future=p=>{let v=30000000;for(let i=0;i<240;i++)v=v*m+p;return v;};
  assert.ok(future(payment)>=100000000);assert.ok(future(payment-1)<100000000);
  for(const args of [[null,1e8,5,10],[0,1e8,31,10],[0,1e8,5,0],[0,1e8,5,51],[0,1e8,5,1.5]])assert.equal(requiredMonthlyYen(...args),null);
+});
+
+test('public ISO timestamp accepts Python microseconds without relaxing age limits',()=>{
+ const now=Date.parse('2026-12-12T00:00:00Z');
+ assert.equal(publicStamp('2026-12-11T20:17:49.626015+09:00'),Date.parse('2026-12-11T11:17:49.626Z'));
+ assert.ok(publicSnapshotFresh({updated_at:'2026-12-11T20:17:49.626015+09:00'},now));
+ for(const updated_at of ['2026-02-30T00:00:00Z','2026-12-12T00:00:00','2026-12-01T00:00:00Z','2026-12-12T02:00:00Z'])assert.equal(publicSnapshotFresh({updated_at},now),false);
+});
+test('public response selection uses newest source, not newest healthy source',()=>{
+ const now=Date.parse('2026-12-12T00:00:00Z'),raw={updated_at:'2026-12-11T10:00:00Z',status:'ok'},local={updated_at:'2026-12-11T11:00:00Z',status:'degraded'};
+ assert.deepEqual(selectPublicSnapshot(raw,local,now),{data:local,local:true});
+ assert.deepEqual(selectPublicSnapshot(local,raw,now),{data:local,local:false});
+ assert.deepEqual(selectPublicSnapshot({updated_at:'invalid'},raw,now),{data:raw,local:true});
+ assert.deepEqual(selectPublicSnapshot({updated_at:'2026-12-12T02:00:00Z'},raw,now),{data:raw,local:true});
+ assert.deepEqual(selectPublicSnapshot(null,raw,now),{data:raw,local:true});
+ assert.equal(selectPublicSnapshot(null,null,now),null);
+});
+
+test('consecutive partial failures cannot restore older healthy values or erase newer degraded data',()=>{
+ const now=Date.parse('2026-12-12T00:00:00Z');
+ const older={updated_at:'2026-12-11T10:00:00Z',status:'ok'};
+ const newer={updated_at:'2026-12-11T11:00:00Z',status:'degraded'};
+ const accepted=selectPublicSnapshot(older,newer,now).data;
+ assert.deepEqual(selectPublicSnapshot(older,null,now,accepted),{data:newer,local:false,retained:true});
+ assert.equal(selectPublicSnapshot(null,null,now,accepted),null);
+ assert.deepEqual(selectPublicSnapshot(older,null,now,accepted),{data:newer,local:false,retained:true});
+ const healthy={updated_at:'2026-12-11T12:00:00Z',status:'ok'};
+ assert.deepEqual(selectPublicSnapshot(healthy,null,now,accepted),{data:healthy,local:false});
+ assert.deepEqual(selectPublicSnapshot(older,null,now,healthy),{data:healthy,local:false,retained:true});
+ assert.deepEqual(selectPublicSnapshot({...newer,status:'ok'},null,now,newer),{data:newer,local:false,retained:true});
 });
