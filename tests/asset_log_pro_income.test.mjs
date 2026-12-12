@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {emptyIncome,validateIncome,summarizeIncome,monthlyIncome,dividendScenario,validDate} from '../app/income.mjs';
+import {emptyIncome,validateIncome,summarizeIncome,monthlyIncome,incomeBySymbol,dividendScenario,validDate} from '../app/income.mjs';
 import {seal,unseal} from '../app/private-storage.mjs';
 const receipt={date:'2026-12-01',symbol:'HDV',account:'NISA',kind:'income',gross:1000,net:900};
 test('actual income excludes capital/unknown and separates accounts',()=>{
@@ -34,4 +34,16 @@ test('monthly receipt summary keeps unrecorded months distinct and excludes capi
  assert.equal(monthlyIncome(rows,'2026x'),null);
  assert.equal(monthlyIncome(rows,'0000'),null);
  assert.equal(monthlyIncome([{...receipt,net:-1}],'2026'),null);
+});
+
+test('income by symbol reconciles selected year across accounts, excludes non-income and preserves unknown gross',()=>{
+ const rows=[receipt,{...receipt,account:'特定口座',net:600,gross:null},{...receipt,symbol:'AAA',net:100,gross:120},{...receipt,symbol:'ZERO',net:0,gross:0},{...receipt,symbol:'CAP',kind:'capital'},{...receipt,symbol:'UNK',kind:'unknown'},{...receipt,date:'2025-12-01'}];
+ const actual=incomeBySymbol(rows,'2026');
+ assert.deepEqual(actual,[{symbol:'HDV',net:1500,gross:null,count:2},{symbol:'AAA',net:100,gross:120,count:1},{symbol:'ZERO',net:0,gross:0,count:1}]);
+ assert.equal(actual.reduce((sum,row)=>sum+row.net,0),summarizeIncome(rows,'2026').net);
+ assert.deepEqual(incomeBySymbol(rows,'2024'),[]);
+ assert.deepEqual(incomeBySymbol([{...receipt,symbol:'ZZZ'},{...receipt,symbol:'AAA'}],'2026').map(r=>r.symbol),['AAA','ZZZ']);
+ assert.equal(incomeBySymbol([{...receipt,net:-1}],'2026'),null);
+ assert.equal(incomeBySymbol(rows,'2026x'),null);
+ assert.equal(incomeBySymbol(rows,'0000'),null);
 });
