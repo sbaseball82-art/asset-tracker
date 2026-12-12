@@ -16,7 +16,7 @@ from src.portfolio_attribution import analyze_attribution
 from src.portfolio_dividends import analyze_dividends
 from src.portfolio_lookthrough import build_lookthrough
 from src.reviewed_holdings_feed import load_reviewed_feed
-SHELL = ("index.html", "app.css", "app.js", "model.mjs", "private-storage.mjs", "income.mjs", "charts.mjs", "manifest.webmanifest", "icon.svg", "sw.js")
+SHELL = ("index.html", "app.css", "app.js", "model.mjs", "private-storage.mjs", "income.mjs", "charts.mjs", "share-lab-model.mjs", "share-lab.mjs", "manifest.webmanifest", "icon.svg", "sw.js")
 COMPARISON_FIELDS = ("base_date", "base_jpy", "change_jpy", "change_pct", "gross_change_jpy", "cash_flow_jpy")
 HOLDING_FIELDS = ("name", "curr_jpy", "change_pct", "curr_date", "stale", "missing")
 HISTORY_FIELDS = ("date", "total_jpy", "complete", "stale")
