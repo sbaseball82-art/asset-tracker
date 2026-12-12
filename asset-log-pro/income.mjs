@@ -52,3 +52,20 @@ export function monthlyIncome(receipts,year){
  for(const m of months)if(missingGross.has(m.month))m.gross=null;
  return months;
 }
+
+// Recorded cash income by instrument; never infer missing receipts or gross amounts.
+export function incomeBySymbol(receipts,year){
+ if(typeof year!=='string'||!/^\d{4}$/.test(year)||Number(year)<1900)return null;
+ let valid;
+ try{valid=validateIncome({receipts,schedules:[]}).receipts;}catch{return null;}
+ const totals=new Map();
+ for(const r of valid){
+  if(r.kind!=='income'||r.date.slice(0,4)!==year)continue;
+  const t=totals.get(r.symbol)??{symbol:r.symbol,net:0,gross:0,count:0};
+  t.net+=r.net;t.count++;
+  if(r.gross===null||t.gross===null)t.gross=null;
+  else t.gross+=r.gross;
+  totals.set(r.symbol,t);
+ }
+ return [...totals.values()].sort((a,b)=>b.net-a.net||a.symbol.localeCompare(b.symbol));
+}

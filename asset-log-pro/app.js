@@ -1,5 +1,5 @@
 import {groupedValues,donut,ring,linePlot,monthlyBars,allocationPercent,postGraphic} from './charts.mjs';
-import {emptyIncome,validateIncome,summarizeIncome,monthlyIncome,dividendScenario} from './income.mjs';
+import {emptyIncome,validateIncome,summarizeIncome,monthlyIncome,incomeBySymbol,dividendScenario} from './income.mjs';
 import {MAX_BACKUP_BYTES,parseEnvelope,seal,unseal} from './private-storage.mjs';
 import {finite,validAmount,parseAmount,publicStamp,publicSnapshotFresh,selectPublicSnapshot,registeredTotal,investmentCapacity,project,requiredMonthlyYen,hitYear,instrumentLabel,allocationGroups,historyWindow,historyStats,balanceDrawdown,allocationConcentration,morningBrief} from './model.mjs';
 const $=id=>document.getElementById(id), yen=v=>finite(v)?Math.round(v).toLocaleString('ja-JP')+'円':'未確認', man=v=>finite(v)?v.toLocaleString('ja-JP',{maximumFractionDigits:2})+'万円':'未確認', sign=v=>finite(v)?(v>0?'+':'')+yen(v):'未確認', pct=v=>finite(v)?v.toFixed(2)+'%':'未確認';
@@ -139,6 +139,17 @@ function renderIncome(){
  if(exp!==null&&exp>0&&s.net!==null){const r=el('div');r.className='viz-rings single';ring(r,s.net,exp*10000,'生活費カバー率','記録済み分');box.append(r);}
  box.append(el('small','年間支出・現金確保額を分母に使用。記録済み分のみ。年途中・未入力分があり得ます。'));
  const actual=el('div');goalRows(actual,s.net,'税引後・記録済み実績の目標進捗');box.append(actual);
+ const bySymbol=el('div');bySymbol.id='incomeBySymbol';box.append(bySymbol);
+ bySymbol.append(el('h3','銘柄別の受取実績'),el('small','選択年の記録済み配当・普通分配金のみ。口座を合算し、税引後額の多い順に表示。税引前が一部不明な銘柄は未算出。'));
+ const symbols=$('incomeYear').validity.valid?incomeBySymbol(income.receipts,year):null;
+ if(symbols===null)bySymbol.append(el('p','有効な集計年を入力してください。'));
+ else if(!symbols.length)bySymbol.append(el('p','受取記録なし（0円とは異なります）。'));
+ else for(const item of symbols){
+  const row=el('div');row.dataset.symbol=item.symbol;
+  line(row,item.symbol+'・税引後',yen(item.net));
+  line(row,'税引前（全'+item.count+'件）',item.gross===null?'未算出':yen(item.gross));
+  bySymbol.append(row);
+ }
  const monthly=$('incomeMonthly');monthly.replaceChildren();
  const months=$('incomeYear').validity.valid?monthlyIncome(income.receipts,year):null;
  if(!months)monthly.append(el('p','有効な集計年を入力してください。'));
