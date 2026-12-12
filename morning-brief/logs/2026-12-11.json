@@ -1,0 +1,150 @@
+{
+ "date": "2026-12-11",
+ "generated_at": "2026-12-12T10:47:26",
+ "max_cards": 2,
+ "adopted": [
+  {
+   "ticker": "XLE",
+   "name": "XLE(エネルギー)",
+   "theme": "エネルギー",
+   "headline": "XLE(エネルギー)大幅安 -5%",
+   "conclusion": "出来高2.1倍の大幅安は一時要因でなくシナリオ修正の動き",
+   "score": 0.7641,
+   "score_parts": {
+    "z": 0.2751,
+    "volume": 0.1789,
+    "media": 0.2,
+    "sns": 0.0,
+    "holdings": 0.03,
+    "calendar": 0.0,
+    "global": 0.08,
+    "learn": 0.0
+   },
+   "n_media": 11,
+   "sns_heat": 0.0,
+   "slot": 1,
+   "template_id": "T2",
+   "topic_tag": "other",
+   "numbers": [
+    {
+     "label": "XLE(エネルギー) 日次",
+     "value": "-4.8%",
+     "sub": "z=-3.1σ",
+     "source": "yfinance終値",
+     "asof": "2026-12-11"
+    },
+    {
+     "label": "出来高 20日比",
+     "value": "2.1倍",
+     "sub": "当日/平均",
+     "source": "yfinance出来高",
+     "asof": "2026-12-11"
+    },
+    {
+     "label": "6ヶ月騰落",
+     "value": "+3.6%",
+     "sub": "XLE(エネルギー)",
+     "source": "yfinance終値",
+     "asof": "2026-12-11"
+    },
+    {
+     "label": "S&P500 日次",
+     "value": "+0.3%",
+     "sub": "同日",
+     "source": "yfinance終値",
+     "asof": "2026-12-11"
+    },
+    {
+     "label": "SOX指数 日次",
+     "value": "+4.2%",
+     "sub": "同日",
+     "source": "yfinance終値",
+     "asof": "2026-12-11"
+    },
+    {
+     "label": "米10年利回り",
+     "value": "4.88%",
+     "sub": "2026-12-11",
+     "source": "米財務省",
+     "asof": "2026-12-11"
+    }
+   ],
+   "files": [
+    "/home/runner/work/asset-tracker/asset-tracker/morning-brief/out/2026-12-11_1.png",
+    "/home/runner/work/asset-tracker/asset-tracker/morning-brief/out/2026-12-11_1.txt"
+   ]
+  },
+  {
+   "ticker": "AVGO",
+   "name": "ブロードコム",
+   "theme": "半導体",
+   "headline": "ブロードコム急騰 +9%",
+   "conclusion": "ブロードコムのz=+2.3σは半導体見通しの修正を示唆",
+   "score": 0.7296,
+   "score_parts": {
+    "z": 0.2049,
+    "volume": 0.1574,
+    "media": 0.1667,
+    "sns": 0.0556,
+    "holdings": 0.065,
+    "calendar": 0.0,
+    "global": 0.08,
+    "learn": 0.0
+   },
+   "n_media": 5,
+   "sns_heat": 0.556,
+   "slot": 2,
+   "template_id": "T4",
+   "topic_tag": "semiconductor",
+   "numbers": [
+    {
+     "label": "ブロードコム 日次",
+     "value": "+8.7%",
+     "sub": "z=+2.3σ",
+     "source": "yfinance終値",
+     "asof": "2026-12-11"
+    },
+    {
+     "label": "出来高 20日比",
+     "value": "1.9倍",
+     "sub": "当日/平均",
+     "source": "yfinance出来高",
+     "asof": "2026-12-11"
+    },
+    {
+     "label": "6ヶ月騰落",
+     "value": "-7.9%",
+     "sub": "ブロードコム",
+     "source": "yfinance終値",
+     "asof": "2026-12-11"
+    },
+    {
+     "label": "S&P500 日次",
+     "value": "+0.3%",
+     "sub": "同日",
+     "source": "yfinance終値",
+     "asof": "2026-12-11"
+    },
+    {
+     "label": "SOX指数 日次",
+     "value": "+4.2%",
+     "sub": "同日",
+     "source": "yfinance終値",
+     "asof": "2026-12-11"
+    },
+    {
+     "label": "米10年利回り",
+     "value": "4.88%",
+     "sub": "2026-12-11",
+     "source": "米財務省",
+     "asof": "2026-12-11"
+    }
+   ],
+   "files": [
+    "/home/runner/work/asset-tracker/asset-tracker/morning-brief/out/2026-12-11_2.png",
+    "/home/runner/work/asset-tracker/asset-tracker/morning-brief/out/2026-12-11_2.txt"
+   ]
+  }
+ ],
+ "skipped": []
+}
