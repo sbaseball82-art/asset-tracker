@@ -1,22 +1,24 @@
 import {groupedValues,donut,ring,linePlot,monthlyBars,allocationPercent,postGraphic} from './charts.mjs';
 import {emptyIncome,validateIncome,summarizeIncome,monthlyIncome,dividendScenario} from './income.mjs';
 import {MAX_BACKUP_BYTES,parseEnvelope,seal,unseal} from './private-storage.mjs';
-import {finite,validAmount,parseAmount,registeredTotal,investmentCapacity,project,requiredMonthlyYen,hitYear,instrumentLabel,allocationGroups,historyWindow,historyStats,balanceDrawdown,allocationConcentration,morningBrief} from './model.mjs';
+import {finite,validAmount,parseAmount,publicStamp,publicSnapshotFresh,selectPublicSnapshot,registeredTotal,investmentCapacity,project,requiredMonthlyYen,hitYear,instrumentLabel,allocationGroups,historyWindow,historyStats,balanceDrawdown,allocationConcentration,morningBrief} from './model.mjs';
 const $=id=>document.getElementById(id), yen=v=>finite(v)?Math.round(v).toLocaleString('ja-JP')+'円':'未確認', man=v=>finite(v)?v.toLocaleString('ja-JP',{maximumFractionDigits:2})+'万円':'未確認', sign=v=>finite(v)?(v>0?'+':'')+yen(v):'未確認', pct=v=>finite(v)?v.toFixed(2)+'%':'未確認';
 const set=(id,v)=>{$(id).textContent=v;}, el=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
 function line(parent,label,value){const e=el('div');e.className='line';e.append(el('span',label),el('strong',value));parent.append(e);}
 const assetTypes=['現金（手元）','預金','NISA（公開分を除く）','iDeCo（公開分を除く）','企業型DC（公開分を除く）','その他投資（公開分を除く）'];
 assetTypes.forEach((label,i)=>{const l=el('label',label+'（万円）');const inp=el('input');inp.id='asset'+i;inp.type='number';inp.inputMode='decimal';inp.min='0';inp.max='10000000';inp.step='any';inp.placeholder='未登録';l.append(inp);$('assets').append(l);});
 const ids=[...assetTypes.map((_,i)=>'asset'+i),'gross','net','expenses','annual','rate','base'];
-let data=null,postText='',aiText='',refreshId=0,graphicURL=null,graphicDate=null,graphicTimer=null;
-function snapshotFresh(){const stamp=Date.parse(data?.updated_at||'');const age=Date.now()-stamp;return Number.isFinite(age)&&age>=-3600000&&age<=4*86400000;}
+let data=null,lastAcceptedPublic=null,postText='',aiText='',refreshId=0,graphicURL=null,graphicDate=null,graphicTimer=null;
+function snapshotFresh(){return publicSnapshotFresh(data);}
 function current(){return data?.complete===true&&data.status==='ok'&&snapshotFresh()&&validAmount(data.total_jpy)?data.total_jpy:null;}
 function updatePlan(){
  const amount=registeredTotal(current(),assetTypes.map((_,i)=>parseAmount($('asset'+i).value)),$('verified').checked&&!assetTypes.some((_,i)=>!$('asset'+i).validity.valid));
  const invalidAsset=assetTypes.some((_,i)=>$('asset'+i).validity.badInput||($('asset'+i).value!==''&&parseAmount($('asset'+i).value)===null));
  const entered=assetTypes.filter((_,i)=>parseAmount($('asset'+i).value)!==null).length;
  set('privateTotal',amount===null?'算出保留':yen(amount));
- set('privateCoverage',invalidAsset?'入力エラー：追加資産は0以上の有効な金額を入力してください。':entered+'/'+assetTypes.length+'項目登録済み。未登録資産は含まれません。');
+ const publicOnly=current();
+ const privateHint=amount===null&&publicOnly!==null?' 公開投資資産のみ：'+yen(publicOnly)+'。'+(entered?'追加資産の重複確認が必要です。':'追加資産は未登録です。'):'';
+ set('privateCoverage',(invalidAsset?'入力エラー：追加資産は0以上の有効な金額を入力してください。':entered+'/'+assetTypes.length+'項目登録済み。未登録資産は含まれません。')+privateHint);
  const gross=parseAmount($('gross').value),net=parseAmount($('net').value),exp=parseAmount($('expenses').value),cap=investmentCapacity(net,exp);
  const consistent=['gross','net','expenses'].every(id=>$(id).validity.valid)&&(gross===null||net===null||net<=gross);
  set('capacity',!consistent?'入力エラー：金額の範囲または額面と手取りをご確認ください。':cap===null?'年間投資余力：未計算':'年間投資余力：'+man(cap));
@@ -293,7 +295,7 @@ function renderLookthrough(ok){
 function render(){
  const total=current(),ok=total!==null;
  set('total',ok?yen(total):'算出保留');set('status',ok?'公開データを反映':'データ要確認');
- set('asof','資産記録日 '+(data?.date||'不明')+' ／ 取得日時 '+(Number.isFinite(Date.parse(data?.updated_at))?new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(data.updated_at))+' JST':'不明'));set('quality',data?.status==='degraded'?'旧価格等を含むため算出保留':data?.complete===false?'価格不足':data&&!snapshotFresh()?'更新日時が古いか不正なため算出保留':data?'価格基準日・更新日時をご確認ください。':'公開データ未取得');
+ set('asof','資産記録日 '+(data?.date||'不明')+' ／ 取得日時 '+(Number.isFinite(publicStamp(data?.updated_at))?new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(publicStamp(data.updated_at)))+' JST':'不明'));set('quality',data?.status==='degraded'?'旧価格等を含むため算出保留':data?.complete===false?'価格不足':data&&!snapshotFresh()?'更新日時が古いか不正なため算出保留':ok?'検証済み公開資産（取得日時を表示）':data?'価格基準日・更新日時をご確認ください。':'公開データ未取得');
  const day=data?.comparisons?.day;set('day',ok&&day?'前日比 '+sign(day.change_jpy)+'（'+pct(day.change_pct)+'）':'前日比 未確認');$('day').className=ok&&finite(day?.change_jpy)?day.change_jpy>=0?'positive':'negative':'muted';
  const quick=$('homeComparisons');quick.replaceChildren();for(const [key,label] of [['week','週間・概算拠出調整後'],['month','月間・概算拠出調整後']]){const item=el('div'),value=ok?data.comparisons?.[key]:null;const amount=el('strong',value?sign(value.change_jpy):'未確認');if(finite(value?.change_jpy))amount.className=value.change_jpy>=0?'positive':'negative';item.append(el('small',label),amount,el('small',pct(value?.change_pct)));quick.append(item);}
  const goals=$('goals');goals.replaceChildren();const rings=el('div');rings.className='viz-rings';for(const target of [1e8,2e8,3e8])ring(rings,ok?total:null,target,target/1e8+'億円',ok?'残り '+yen(Math.max(0,target-total)):'未確認');goals.append(rings);
@@ -326,13 +328,27 @@ function render(){
  set('post',postText||'確認できる前日比データがないため投稿案を生成しません。');$('copyPost').disabled=!postText;$('copyAI').disabled=!aiText;
  renderChart();updatePlan();
 }
-async function fetchPublic(url){const r=await fetch(url,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});if(!r.ok)throw Error('HTTP');const next=await r.json();if(next.schema_version!==1)throw Error('schema');return next;}
+async function fetchPublic(url){
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);
+ try{const r=await fetch(url,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal});if(!r.ok)throw Error('HTTP');const next=await r.json();if(next?.schema_version!==1)throw Error('schema');return next;}
+ finally{clearTimeout(timer);}
+}
 async function refresh(){const id=++refreshId;try{
- let next,fallback=false;
+ let next,fallback=false,retained=false,production=false;
  if(location.hostname==='sbaseball82-art.github.io'&&location.pathname.startsWith('/asset-tracker/asset-log-pro/')){
-  try{next=await fetchPublic('https://raw.githubusercontent.com/sbaseball82-art/asset-tracker/gh-pages/asset-log-pro/data/portfolio.json');}catch(e){next=await fetchPublic('./data/portfolio.json');fallback=true;}
+  production=true;
+   const [raw,local]=await Promise.all([
+    fetchPublic('https://raw.githubusercontent.com/sbaseball82-art/asset-tracker/gh-pages/asset-log-pro/data/portfolio.json').catch(()=>null),
+    fetchPublic('./data/portfolio.json').catch(()=>null)
+   ]);
+   const selected=selectPublicSnapshot(raw,local,Date.now(),lastAcceptedPublic);if(!selected)throw Error('unavailable');
+   next=selected.data;fallback=selected.local;retained=selected.retained===true;
  }else next=await fetchPublic('./data/portfolio.json');
- if(id!==refreshId)return;data=next;render();if(fallback)set('status','自動更新先未取得・公開時点データ');
+ if(id!==refreshId)return;
+  if(production&&Number.isFinite(publicStamp(next.updated_at))&&publicStamp(next.updated_at)<=Date.now()+3600000)lastAcceptedPublic=next;
+  data=next;render();
+  if(retained&&current()!==null)set('status','前回確認データを維持（取得日時を確認）');
+  else if(fallback&&current()!==null)set('status','公開時点データを反映（取得日時を確認）');
  }catch(e){if(id!==refreshId)return;data=null;render();set('status','取得失敗・要確認');}}
 for(const b of document.querySelectorAll('nav button'))b.addEventListener('click',()=>{for(const s of document.querySelectorAll('main>section'))s.hidden=s.id!==b.dataset.tab;for(const n of document.querySelectorAll('nav button'))n.removeAttribute('aria-current');b.setAttribute('aria-current','page');window.scrollTo(0,0);});
 $('openDividends').addEventListener('click',()=>{document.querySelector('nav button[data-tab="analysis"]').click();$('dividendDetailCard').scrollIntoView({block:'start'});});
@@ -391,12 +407,12 @@ function renderPostGraphic(report){
  try{const url=postGraphic(document.createElement('canvas'),report);if(!url||!url.startsWith('data:image/png;base64,'))return;
   graphicURL=url;graphicDate=report.date;img.src=url;img.alt='公開投資資産レポート '+report.date+' '+yen(report.total_jpy)+'。詳細数値は朝の資産レポートに記載。';img.hidden=false;
   $('savePostGraphic').disabled=false;set('graphicStatus','画像を確認してPNGを保存できます。');
-  graphicTimer=setTimeout(expireGraphic,Math.max(1,Date.parse(data.updated_at)+4*86400000-Date.now()+1));
+  graphicTimer=setTimeout(expireGraphic,Math.max(1,publicStamp(data.updated_at)+4*86400000-Date.now()+1));
  }catch(e){set('graphicStatus','画像を作成できませんでした。');}
 }
 function expireGraphic(){
  if(current()===null){renderPostGraphic(null);return;}
- if(graphicURL){clearTimeout(graphicTimer);graphicTimer=setTimeout(expireGraphic,Math.max(1,Date.parse(data.updated_at)+4*86400000-Date.now()+1));}
+ if(graphicURL){clearTimeout(graphicTimer);graphicTimer=setTimeout(expireGraphic,Math.max(1,publicStamp(data.updated_at)+4*86400000-Date.now()+1));}
 }
 for(const event of ['pointerdown','touchstart','contextmenu'])$('postGraphicPreview').addEventListener(event,e=>{if(current()===null){e.preventDefault();renderPostGraphic(null);}},{passive:false});
 window.addEventListener('focus',expireGraphic);
