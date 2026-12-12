@@ -28,7 +28,18 @@ ZERO_REVIEWED = {
 }
 # SBI NASDAQ100 was launched on 2026-05-21, first settlement 2027-05-11.
 # DRAM is deliberately absent: a blank issuer table cannot prove a zero payout.
-# VYM/VTI/QQQ remain on the validated live provider path.
+# Independently checked issuer amounts retain full distribution precision.
+USD_REVIEWED = {
+    "VYM": ("https://advisors.vanguard.com/investments/products/vym/vanguard-high-dividend-yield-etf",
+        [("2025-12-19","2025-12-23",.9474),("2026-03-20","2026-03-24",.8617),
+         ("2026-06-18","2026-06-23",.9795),("2026-09-18","2026-09-22",.8869)]),
+    "VTI": ("https://advisors.vanguard.com/investments/products/vti/vanguard-morningstar-total-stock-market-etf",
+        [("2025-12-22","2025-12-24",.9508),("2026-03-27","2026-03-31",.9982),
+         ("2026-06-26","2026-06-30",1.0437),("2026-09-28","2026-09-30",.9555)]),
+    "QQQ": ("https://www.invesco.com/us/en/financial-products/etfs/invesco-qqq-trust-series-1.html",
+        [("2025-12-22","2025-12-31",.79408),("2026-03-23","2026-03-27",.73282),
+         ("2026-06-22","2026-07-10",.81349),("2026-09-21","2026-10-08",.75143)]),
+}
 def merge_verified_snapshot(feed):
     # Exact verified date only. A later run must retrieve a fresh issuer history.
     if feed.get("as_of") not in (AS_OF.isoformat(), REVIEWED_AS_OF.isoformat()) or feed.get("is_sample") is not False:
@@ -45,6 +56,10 @@ def merge_verified_snapshot(feed):
     feed["instruments"]["8931224C"]={**common,"currency":"JPY","unit_size":10000,"source":SBI_SOURCE,
          "events":[{"ex_date":ex,"amount":value} for ex,value in SBI]}
     if end == REVIEWED_AS_OF:
+        for symbol,(source,events) in USD_REVIEWED.items():
+            feed["instruments"][symbol]={**common,"currency":"USD","unit_size":1,
+                "source":source,"events":[{"ex_date":ex,"pay_date":pay,"amount":value}
+                                        for ex,pay,value in events]}
         for symbol,(currency,source) in ZERO_REVIEWED.items():
             # A conflicting nonempty live history is not silently replaced.
             if feed["instruments"].get(symbol,{}).get("events"):

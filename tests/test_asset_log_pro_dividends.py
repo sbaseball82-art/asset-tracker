@@ -82,11 +82,13 @@ class DividendTest(unittest.TestCase):
         self.assertEqual(merge_verified_snapshot({"as_of":"2026-12-06","is_sample":False,"instruments":{}})["instruments"],{})
     def test_dec11_review_covers_distributing_fund_and_verified_zero_only(self):
         f=merge_verified_snapshot({"as_of":"2026-12-11","is_sample":False,"instruments":{}})
-        self.assertEqual(set(f["instruments"]),{"HDV","8931224C","FTNT","29313233","89311199","04311181","79314186","89311265"})
+        self.assertEqual(set(f["instruments"]),{"HDV","8931224C","FTNT","29313233","89311199","04311181","79314186","89311265","VYM","VTI","QQQ"})
         self.assertEqual(f["instruments"]["8931224C"]["unit_size"],10000)
         self.assertEqual(f["instruments"]["HDV"]["period_end"],"2026-12-11")
         self.assertAlmostEqual(sum(x["amount"] for x in f["instruments"]["HDV"]["events"]),1.023042)
         self.assertTrue(f["instruments"]["89311265"]["zero_confirmed"])
+        for symbol,total in (("VYM",3.6755),("VTI",3.9482),("QQQ",3.09182)):
+            self.assertAlmostEqual(sum(x["amount"] for x in f["instruments"][symbol]["events"]),total)
         self.assertNotIn("DRAM",f["instruments"])
         self.assertEqual(merge_verified_snapshot({"as_of":"2026-12-12","is_sample":False,"instruments":{}})["instruments"],{})
         p={"date":"2026-12-11","complete":True,"status":"ok","total_jpy":200000,
