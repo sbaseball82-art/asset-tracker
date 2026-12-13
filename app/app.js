@@ -1,7 +1,7 @@
 import {groupedValues,donut,ring,linePlot,monthlyBars,allocationPercent,postGraphic} from './charts.mjs';
 import {emptyIncome,validateIncome,summarizeIncome,monthlyIncome,incomeBySymbol,dividendScenario} from './income.mjs';
 import {MAX_BACKUP_BYTES,parseEnvelope,seal,unseal} from './private-storage.mjs';
-import {finite,validAmount,parseAmount,publicStamp,publicSnapshotFresh,selectPublicSnapshot,registeredTotal,investmentCapacity,project,requiredMonthlyYen,hitYear,instrumentLabel,allocationGroups,historyWindow,historyStats,balanceDrawdown,allocationConcentration,morningBrief} from './model.mjs';
+import {finite,validAmount,parseAmount,publicStamp,publicSnapshotFresh,selectPublicSnapshot,registeredTotal,dcYenInput,dcMetrics,investmentCapacity,project,requiredMonthlyYen,hitYear,instrumentLabel,allocationGroups,historyWindow,historyStats,balanceDrawdown,allocationConcentration,morningBrief} from './model.mjs';
 import {setupShareLab} from './share-lab.mjs';
 let shareLab=null;
 const $=id=>document.getElementById(id), yen=v=>finite(v)?Math.round(v).toLocaleString('ja-JP')+'円':'未確認', man=v=>finite(v)?v.toLocaleString('ja-JP',{maximumFractionDigits:2})+'万円':'未確認', sign=v=>finite(v)?(v>0?'+':'')+yen(v):'未確認', pct=v=>finite(v)?v.toFixed(2)+'%':'未確認';
@@ -13,7 +13,24 @@ const ids=[...assetTypes.map((_,i)=>'asset'+i),'gross','net','expenses','annual'
 let data=null,lastAcceptedPublic=null,postText='',aiText='',refreshId=0,graphicURL=null,graphicDate=null,graphicTimer=null;
 function snapshotFresh(){return publicSnapshotFresh(data);}
 function current(){return data?.complete===true&&data.status==='ok'&&snapshotFresh()&&validAmount(data.total_jpy)?data.total_jpy:null;}
+function resetDcInputs(){
+ for(const id of ['dcYen','dcCost','dcFee'])$(id).value='';
+ set('dcStatus','');
+}
+function renderDc(){
+ const balance=$('asset4'),cost=$('dcCost'),fee=$('dcFee'),box=$('dcMetrics');
+ const c=dcYenInput(cost.value),f=fee.validity.valid?parseAmount(fee.value):null;
+ const metrics=dcMetrics(balance.validity.valid?parseAmount(balance.value):null,c,f);
+ set('dcBalance',metrics?yen(metrics.balance):'未登録・要確認');
+ box.replaceChildren();
+ if(cost.value!==''&&c===null)box.append(el('p','取得金額は0以上の整数円で入力してください。'));
+ if(fee.validity.badInput||(fee.value!==''&&(f===null||f>100)))box.append(el('p','信託報酬は0〜100%の数値で入力してください。'));
+ line(box,'評価損益',sign(metrics?.profit));
+ line(box,'取得金額に対する損益率',pct(metrics?.profitPct));
+ line(box,'年間信託報酬の概算',yen(metrics?.annualFee));
+}
 function updatePlan(){
+ renderDc();
  const amount=registeredTotal(current(),assetTypes.map((_,i)=>parseAmount($('asset'+i).value)),$('verified').checked&&!assetTypes.some((_,i)=>!$('asset'+i).validity.valid));
  const invalidAsset=assetTypes.some((_,i)=>$('asset'+i).validity.badInput||($('asset'+i).value!==''&&parseAmount($('asset'+i).value)===null));
  const entered=assetTypes.filter((_,i)=>parseAmount($('asset'+i).value)!==null).length;
@@ -366,10 +383,20 @@ async function refresh(){const id=++refreshId;try{
  }catch(e){if(id!==refreshId)return;data=null;render();set('status','取得失敗・要確認');}}
 for(const b of document.querySelectorAll('nav button'))b.addEventListener('click',()=>{for(const s of document.querySelectorAll('main>section'))s.hidden=s.id!==b.dataset.tab;for(const n of document.querySelectorAll('nav button'))n.removeAttribute('aria-current');b.setAttribute('aria-current','page');window.scrollTo(0,0);});
 $('openDividends').addEventListener('click',()=>{document.querySelector('nav button[data-tab="analysis"]').click();$('dividendDetailCard').scrollIntoView({block:'start'});});
-for(const id of [...ids,'verified'])$(id).addEventListener('input',()=>{if(id.startsWith('asset'))$('verified').checked=false;updatePlan();});
+for(const id of [...ids,'verified'])$(id).addEventListener('input',()=>{if(id.startsWith('asset'))$('verified').checked=false;if(id==='asset4')resetDcInputs();updatePlan();});
+$('applyDcYen').addEventListener('click',()=>{
+ const value=dcYenInput($('dcYen').value);
+ if(value===null){set('dcStatus','評価額は0以上の整数円で入力してください。');return;}
+ $('asset4').value=String(value/10000);
+ $('verified').checked=false;
+ resetDcInputs();
+ set('dcStatus','企業型DC欄に反映しました。重複確認を再実施してください。');
+ updatePlan();
+});
+for(const id of ['dcCost','dcFee'])$(id).addEventListener('input',renderDc);
 $('applyCapacity').addEventListener('click',()=>{const cap=investmentCapacity(parseAmount($('net').value),parseAmount($('expenses').value));if(cap!==null&&cap>=0){$('annual').value=String(cap);updatePlan();}});
 const storageKey='asset-log-pro:private:encrypted:v1';
-function resetPrivate(){shareLab?.reset();income=emptyIncome();for(const id of ['receiptSymbol','receiptGross','receiptNet','scheduleSymbol','scheduleEx','schedulePay','simIncome'])$(id).value='';$('receiptDate').value=localDay();$('incomeYear').value=localDay().slice(0,4);$('receiptAccount').selectedIndex=0;$('receiptKind').selectedIndex=0;$('simYield').value='3';$('simGrowth').value='2';$('simReinvest').value='100';set('incomeStatus','');set('scheduleStatus','');for(const id of ids)$(id).value=id==='annual'?'0':id==='rate'?'5':id==='base'?'public':'';$('verified').checked=false;$('passphrase').value='';updatePlan();renderIncome();}
+function resetPrivate(){resetDcInputs();shareLab?.reset();income=emptyIncome();for(const id of ['receiptSymbol','receiptGross','receiptNet','scheduleSymbol','scheduleEx','schedulePay','simIncome'])$(id).value='';$('receiptDate').value=localDay();$('incomeYear').value=localDay().slice(0,4);$('receiptAccount').selectedIndex=0;$('receiptKind').selectedIndex=0;$('simYield').value='3';$('simGrowth').value='2';$('simReinvest').value='100';set('incomeStatus','');set('scheduleStatus','');for(const id of ids)$(id).value=id==='annual'?'0':id==='rate'?'5':id==='base'?'public':'';$('verified').checked=false;$('passphrase').value='';updatePlan();renderIncome();}
 function restorePrivate(plain){resetPrivate();for(const id of ids)$(id).value=plain.fields[id];$('verified').checked=false;income=plain.income??emptyIncome();updatePlan();renderIncome();}
 const storageControls=['save','unlock','lock','clear','exportBackup','importBackup','backupFile','passphrase'];
 let storageBusy=false;
