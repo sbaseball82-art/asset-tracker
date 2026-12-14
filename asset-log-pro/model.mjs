@@ -161,3 +161,20 @@ export function morningBrief(snapshot){
  const top=concentration.top.map(g=>({label:g.label,value_jpy:g.value,pct:g.value/total*100}));
  return {date:snapshot.date,total_jpy:total,comparisons,attribution,dividends,concentration:{top,top_pct:concentration.topPct},drawdown:risk?{pct:risk.worst.pct,from:risk.from,to:risk.to,count:risk.count}:null,direct_usd_per_yen_jpy:validAmount(snapshot.direct_usd_per_yen_jpy)?snapshot.direct_usd_per_yen_jpy:null};
 }
+
+
+/** Exact whole-yen entry for the existing DC field (stored in units of 10,000 yen). */
+export function dcYenInput(raw){
+ if(typeof raw!=='string'||!/^\d+$/.test(raw))return null;
+ const value=Number(raw);
+ return Number.isSafeInteger(value)&&validAmount(value)?value:null;
+}
+/** Local-only estimates; cost must describe the same valuation date as the balance. */
+export function dcMetrics(balanceMan,costYen,feePct){
+ if(!validAmount(balanceMan)||balanceMan>1e7)return null;
+ const balance=Math.round(balanceMan*10000);
+ const cost=validAmount(costYen)&&Number.isSafeInteger(costYen)?costYen:null;
+ const profit=cost===null?null:balance-cost;
+ return {balance,profit,profitPct:cost!==null&&cost>0?profit/cost*100:null,
+  annualFee:finite(feePct)&&feePct>=0&&feePct<=100?balance*(feePct/100):null};
+}
