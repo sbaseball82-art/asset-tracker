@@ -28,6 +28,12 @@ function renderDc(){
  line(box,'評価損益',sign(metrics?.profit));
  line(box,'取得金額に対する損益率',pct(metrics?.profitPct));
  line(box,'年間信託報酬の概算',yen(metrics?.annualFee));
+ const home=$('dcHomeMetrics');
+ set('dcHomeBalance',metrics?yen(metrics.balance):'未登録・要確認');
+ home.replaceChildren();
+ line(home,'評価損益',sign(metrics?.profit));
+ line(home,'取得金額に対する損益率',pct(metrics?.profitPct));
+ line(home,'年間信託報酬の概算',yen(metrics?.annualFee));
 }
 function updatePlan(){
  renderDc();
@@ -382,6 +388,11 @@ async function refresh(){const id=++refreshId;try{
   else if(fallback&&current()!==null)set('status','公開時点データを反映（取得日時を確認）');
  }catch(e){if(id!==refreshId)return;data=null;render();set('status','取得失敗・要確認');}}
 for(const b of document.querySelectorAll('nav button'))b.addEventListener('click',()=>{for(const s of document.querySelectorAll('main>section'))s.hidden=s.id!==b.dataset.tab;for(const n of document.querySelectorAll('nav button'))n.removeAttribute('aria-current');b.setAttribute('aria-current','page');window.scrollTo(0,0);});
+$('openDc').addEventListener('click',()=>{
+ document.querySelector('nav button[data-tab="plan"]').click();
+ $('dcDetails').open=true;
+ $('dcDetails').scrollIntoView({block:'start'});
+});
 $('openDividends').addEventListener('click',()=>{document.querySelector('nav button[data-tab="analysis"]').click();$('dividendDetailCard').scrollIntoView({block:'start'});});
 for(const id of [...ids,'verified'])$(id).addEventListener('input',()=>{if(id.startsWith('asset'))$('verified').checked=false;if(id==='asset4')resetDcInputs();updatePlan();});
 $('applyDcYen').addEventListener('click',()=>{
