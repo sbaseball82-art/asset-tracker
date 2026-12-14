@@ -177,3 +177,15 @@ events:
   announce_jst: 2027-01-27 05:05
   session: 引け後
   note: Finnhub自動追記・時刻は概算
+- date: '2027-01-27'
+  ticker: AAPL
+  type: earnings
+  announce_jst: 2027-01-28 05:05
+  session: 引け後
+  note: Finnhub自動追記・時刻は概算
+- date: '2027-01-27'
+  ticker: WDC
+  type: earnings
+  announce_jst: 2027-01-28 05:05
+  session: 引け後
+  note: Finnhub自動追記・時刻は概算
