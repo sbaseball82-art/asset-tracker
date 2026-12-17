@@ -70,6 +70,67 @@ def check_page(page, tab):
         box = button.bounding_box()
         assert box and box["height"] >= 44 and box["width"] >= 44, (tab, box)
 
+def check_replay(page, source, out, name, full):
+    from datetime import timedelta
+    today = (datetime.now(timezone.utc) + timedelta(hours=9)).date()
+    totals = [29_950_000, 30_100_000, 29_900_000, 30_200_000, None, 29_990_000, 30_000_000, 30_000_000]
+    history = [dict(date=str(today - timedelta(days=7-i)), total_jpy=v, complete=True, stale=False)
+               for i, v in enumerate(totals) if v is not None]
+    sample = {**FIXTURE, 'history': history, 'date': str(today), 'comparisons': {}, 'attribution': None}
+    source.write_text(json.dumps(sample), encoding="utf-8")
+    page.locator("#refresh").tap()
+    check_page(page, "home")
+    expect(page.locator("#asof")).to_contain_text(str(today))
+    page.locator("#openReplay").tap()
+    page.locator('[data-replay-period="7"]').tap()
+    expect(page.locator("#replayNote")).to_contain_text("比較可 5日")
+    expect(page.locator("#replayDelta")).to_contain_text("前暦日差 0円")
+    page.locator("#replayBack").tap()
+    expect(page.locator("#replayDelta")).to_contain_text("+10,000円")
+    page.locator('[data-replay-jump="worst"]').tap()
+    expect(page.locator("#replayDelta")).to_contain_text("-200,000円")
+    page.locator('[data-replay-jump="peak"]').tap()
+    expect(page.locator("#replayBalance")).to_have_text("30,200,000円")
+    page.locator("#replayNext").tap()
+    expect(page.locator("#replayBalance")).to_have_text("記録なし")
+    page.locator('[data-replay-mode="quiz"]').tap()
+    expect(page.locator("#replayCaption")).to_contain_text("何日")
+    expect(page.locator("#replayPng")).to_be_visible()
+    assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1")
+    page.locator('[data-replay-mode="answer"]').tap()
+    expect(page.locator("#replayCaption")).to_contain_text("増加3日、減少1日、同額1日")
+    img = page.locator("#replayPng")
+    img.screenshot(path=str(out / f"{name}-replay-answer.png"))
+    if full:
+        png = img.get_attribute("src")
+        check_page(page, "plan")
+        page.locator("#gross").fill("9876.54")
+        check_page(page, "studio")
+        assert png == img.get_attribute("src")
+        with page.expect_download() as event:
+            page.locator("#replaySave").tap()
+        blob = event.value.path().read_bytes()
+        assert blob[:8] == bytes.fromhex("89504e470d0a1a0a")
+        assert (int.from_bytes(blob[16:20],"big"), int.from_bytes(blob[20:24],"big")) == (1080,1350)
+        # Prior mocks do not survive navigation. Never write the tester's OS clipboard.
+        page.evaluate("""Object.defineProperty(navigator,'clipboard',{configurable:true,
+            value:{writeText:async s=>{window.replayCopied=s}}})""")
+        page.locator("#replayCopy").tap()
+        expect(page.locator("#replayStatus")).to_contain_text("コピーしました")
+        assert page.evaluate("window.replayCopied") == page.locator("#replayCaption").text_content()
+        page.evaluate("() => { navigator.clipboard.writeText = async()=>{throw Error('denied')} }")
+        page.locator("#replayCopy").tap()
+        expect(page.locator("#replayStatus")).to_contain_text("手動でコピー")
+        assert page.evaluate("getSelection().toString()") == page.locator("#replayCaption").text_content()
+    source.write_text(json.dumps({**sample, "status": "degraded"}), encoding="utf-8")
+    page.locator("#refresh").tap()
+    expect(img).to_be_hidden()
+    assert img.get_attribute("src") is None
+    expect(page.locator("#replayCaption")).to_be_empty()
+    expect(page.locator("#replaySave")).to_be_disabled()
+    expect(page.locator("#replayCopy")).to_be_disabled()
+
+
 def run(browser_type, name, device, url, out, source, full=False):
     browser = browser_type.launch()
     context = browser.new_context(**device)
@@ -456,6 +517,8 @@ def run(browser_type, name, device, url, out, source, full=False):
         # No private values in requests, and no write requests.
         assert all(m=="GET" and "2345.67" not in u+b and PASS not in u+b and "2027-01-15" not in u+b for m,u,b in outbound), outbound
         assert not errors, errors
+    check_replay(page, source, out, name, full)
+    assert all(m == "GET" and "9876.54" not in u+b for m,u,b in outbound)
     assert not errors, errors
     context.close()
     browser.close()
