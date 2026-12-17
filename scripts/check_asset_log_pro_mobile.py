@@ -23,9 +23,9 @@ FIXTURE = {
                             "change_jpy": 100_000, "change_pct": 0.33,
                             "gross_change_jpy": 100_000, "cash_flow_jpy": 0},
                     "week": None, "month": None, "ytd": None},
-    "holdings": [{"category": "etf", "symbol": "TEST", "name": "検証専用の長い日本語ファンド名・米国株式投資信託",
+    "holdings": [{"category": "etf", "symbol": "TEST", "quantity": 31, "name": "検証専用の長い日本語ファンド名・米国株式投資信託",
                   "curr_jpy": 7_000_000, "change_pct": 0.33, "curr_date": "2026-12-04", "stale": False, "missing": False},
-                 {"category":"fund","symbol":"04311181","name":"iFreeNEXT FANG+","curr_jpy":10_000_000,"change_pct":0.1,"curr_date":"2026-12-04","stale":False,"missing":False},
+                 {"category":"fund","symbol":"04311181","quantity":123456,"name":"iFreeNEXT FANG+","curr_jpy":10_000_000,"change_pct":0.1,"curr_date":"2026-12-04","stale":False,"missing":False},
                  {"category":"etf","symbol":"QQQ","name":"QQQ","curr_jpy":3000000,"change_pct":0.1,"curr_date":"2026-12-04","stale":False,"missing":False},
                  {"category":"fund","symbol":"29313233","name":"ニッセイNASDAQ100","curr_jpy":1000000,"change_pct":0.1,"curr_date":"2026-12-04","stale":False,"missing":False},
                  {"category":"fund","symbol":"89311265","name":"SBI NASDAQ100","curr_jpy":1000000,"change_pct":0.1,"curr_date":"2026-12-04","stale":False,"missing":False},
@@ -271,6 +271,22 @@ def run(browser_type, name, device, url, out, source, full=False):
     assert page.locator("#homeIncomeGoals .viz-ring").count()==3
     expect(page.locator("#dividendHome")).to_contain_text("3,000円")
     expect(page.locator("#dividendHome")).to_contain_text("一部のみ取得")
+    page.locator("#openHoldings").tap()
+    expect(page.locator("#holdingSummary")).to_contain_text("30,000,000円")
+    expect(page.locator("#holdings .holding-row")).to_have_count(12)
+    expect(page.locator("#holdings")).to_contain_text("数量未確認")
+    page.locator('[data-holding-kind="fund"]').tap()
+    expect(page.locator("#holdings")).to_contain_text("123,456口")
+    expect(page.locator("#holdings")).not_to_contain_text("31株")
+    expect(page.locator("#holdingSummary")).to_contain_text("13,994,000円")
+    page.locator('[data-holding-kind="etf"]').tap()
+    expect(page.locator("#holdings")).to_contain_text("31株")
+    expect(page.locator("#holdingSummary")).to_contain_text("16,006,000円")
+    page.locator('[data-holding-kind="stocks"]').tap()
+    expect(page.locator("#holdingSummary")).to_contain_text("該当銘柄なし")
+    page.locator('[data-holding-kind="all"]').tap()
+    expect(page.locator("#holdings .holding-row")).to_have_count(12)
+    page.screenshot(path=str(out / f"{name}-holdings.png"))
     for tab in ["home", "analysis", "plan", "studio", "settings"]:
         check_page(page, tab)
         page.screenshot(path=str(out / f"{name}-{tab}.png"), full_page=True)

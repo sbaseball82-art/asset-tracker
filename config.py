@@ -29,6 +29,8 @@ _ETF_NAMES = {
     "HDV": "HDV 米国高配当ETF",
     "QQQ": "QQQ ナスダック100ETF",
     "DRAM": "DRAM メモリ半導体ETF",
+    "VT": "VT 全世界株式ETF",
+    "SPYD": "SPYD 米国高配当ETF",
 }
 ETF_HOLDINGS = {
     sym: (name, _ETF_QTY.get(sym, 0))

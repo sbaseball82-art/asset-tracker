@@ -82,6 +82,7 @@ def test_銘柄がconfigのマスタと一致する(holdings):
 # --------------------------------------------------------------------------
 
 def test_data_jsonの株数がholdingsと一致する(holdings, data):
+    assert set(data["etf"]) == set(holdings["etf"])
     ズレ = {
         sym: (v.get("shares"), holdings["etf"].get(sym))
         for sym, v in data["etf"].items()
@@ -96,6 +97,7 @@ def test_data_jsonの株数がholdingsと一致する(holdings, data):
 
 
 def test_data_jsonの口数がholdingsと一致する(holdings, data):
+    assert set(data["fund"]) == set(holdings["fund"])
     ズレ = {
         code: (v.get("units"), holdings["fund"].get(code))
         for code, v in data["fund"].items()

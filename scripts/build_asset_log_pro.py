@@ -16,6 +16,7 @@ from src.portfolio_attribution import analyze_attribution
 from src.portfolio_dividends import analyze_dividends
 from src.portfolio_lookthrough import build_lookthrough
 from src.reviewed_holdings_feed import load_reviewed_feed
+from src.public_quantities import add_quantities
 SHELL = ("index.html", "app.css", "app.js", "model.mjs", "private-storage.mjs", "income.mjs", "charts.mjs", "share-lab-model.mjs", "share-lab.mjs", "replay-model.mjs", "replay-image.mjs", "replay.mjs", "purchase-model.mjs", "purchase.mjs", "manifest.webmanifest", "icon.svg", "sw.js")
 COMPARISON_FIELDS = ("base_date", "base_jpy", "change_jpy", "change_pct", "gross_change_jpy", "cash_flow_jpy")
 HOLDING_FIELDS = ("name", "curr_jpy", "change_pct", "curr_date", "stale", "missing")
@@ -95,8 +96,12 @@ def build(source: Path, out: Path, dividends: Path | None = None, holdings_feed:
     if holdings_feed is not None and reviewed_holdings is not None:
         raise ValueError('choose one holdings input')
     reviewed=load_reviewed_feed(reviewed_holdings)
-    payload = export_portfolio(json.loads(source.read_text(encoding="utf-8")), feed)
+    snapshot = json.loads(source.read_text(encoding="utf-8"))
+    payload = export_portfolio(snapshot, feed)
     if payload.get('complete') is True and payload.get('status') == 'ok':
+        # Only the repository's published register may opt in, never arbitrary inputs.
+        if source.resolve() == ROOT / "portfolio.json":
+            add_quantities(payload, snapshot)
         try:
             holdings = json.loads(holdings_feed.read_text(encoding='utf-8')) if holdings_feed else reviewed
             payload['lookthrough'] = build_lookthrough(payload, holdings)

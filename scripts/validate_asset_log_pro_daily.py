@@ -12,6 +12,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0,str(ROOT))
 from src.portfolio_lookthrough import build_lookthrough
 from src.reviewed_holdings_feed import load_reviewed_feed
+from src.public_quantities import check_quantities, quantities
 
 def require(ok, message):
     if not ok:
@@ -59,7 +60,13 @@ def validate(d, now, previous=None, holdings_feed=None):
     jst=updated.astimezone(timezone(timedelta(hours=9))).date()
     require(0<=(jst-asof).days<=1,"record date inconsistent")
     total=d["total_jpy"];require(number(total) and total>0,"invalid total")
-    rows(d["holdings"],"category symbol name curr_jpy change_pct curr_date stale missing")
+    require(isinstance(d["holdings"], list), "expected holdings")
+    has_counts = any(isinstance(r, dict) and "quantity" in r for r in d["holdings"])
+    rows(d["holdings"],"category symbol name curr_jpy change_pct curr_date stale missing" + (" quantity" if has_counts else ""))
+    if has_counts:
+        check_quantities(d["holdings"], quantities())
+    elif previous is not None:
+        require(not any("quantity" in r for r in previous.get("holdings", [])), "public quantities disappeared")
     held={}
     for r in d["holdings"]:
         key=r["symbol"]

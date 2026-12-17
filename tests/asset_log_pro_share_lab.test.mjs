@@ -40,3 +40,8 @@ test('style reconciles known product codes without claiming underlying exposure'
  assert.equal(investmentStyle(rows,1010),null);assert.equal(investmentStyle([{symbol:'OTHER',curr_jpy:100}],100).label,'分類対象不足');
  assert.equal(verifiedDay({}),null);
 });
+test('VT and SPYD are counted once in the correct product groups',()=>{
+ const s=investmentStyle([{symbol:'VT',curr_jpy:60},{symbol:'SPYD',curr_jpy:40}],100);
+ assert.equal(s.entries.find(x=>x.key==='broad').value,60);
+ assert.equal(s.entries.find(x=>x.key==='income').value,40);
+});

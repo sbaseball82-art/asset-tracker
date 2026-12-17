@@ -7,10 +7,10 @@ from datetime import date
 
 # 既存マスタの商品分類。企業の所在地・実質国別構成比ではない。
 US_MARKET_PRODUCTS = {
-    "VTI", "VYM", "HDV", "QQQ", "FTNT", "29313233", "89311199",
+    "VTI", "VYM", "HDV", "QQQ", "SPYD", "FTNT", "29313233", "89311199",
     "04311181", "8931224C", "89311265",
 }
-USD_LISTED_PRODUCTS = {"VTI", "VYM", "HDV", "QQQ", "DRAM", "FTNT"}
+USD_LISTED_PRODUCTS = {"VTI", "VYM", "HDV", "QQQ", "DRAM", "VT", "SPYD", "FTNT"}
 NASDAQ_PRODUCTS = {"QQQ", "29313233", "89311265"}
 
 

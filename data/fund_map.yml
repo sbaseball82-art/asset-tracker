@@ -31,6 +31,27 @@ funds:
   # ETF（運用会社の公開データ）
   # ---------------------------------------------------------------
 
+  # 検証可能な構成表がない間もカバレッジの分母には含める。
+  VT:
+    type: etf
+    proxy_for: null
+    coverage_policy: best_effort
+    sources:
+      - id: manual
+        kind: local_csv
+        priority: 99
+        path: "data/manual/VT.csv"
+
+  SPYD:
+    type: etf
+    proxy_for: null
+    coverage_policy: best_effort
+    sources:
+      - id: manual
+        kind: local_csv
+        priority: 99
+        path: "data/manual/SPYD.csv"
+
   VTI:
     type: etf
     proxy_for: null

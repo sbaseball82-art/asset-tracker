@@ -99,3 +99,10 @@ def test_unknown_fx_and_stale_prices_are_explicit(portfolio):
     result = analyze(portfolio)
     assert result["direct_usd_exposure"] is None
     assert "旧価格" in result["notes"][0]
+
+
+def test_all_world_and_high_dividend_are_both_usd_but_only_spyd_targets_us(portfolio):
+    portfolio["etf"] = {"VT": {"curr_jpy": 300}, "SPYD": {"curr_jpy": 200}}
+    result = analyze(portfolio)
+    assert result["direct_usd_exposure"]["value_jpy"] == 700
+    assert result["us_market_policy"]["known_product_weight_pct"] == 70
