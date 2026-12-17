@@ -39,7 +39,7 @@ export function publicCard(s,theme,month,year,shock,masked){
  const amount=x=>masked?'金額非表示':yen(x);
  const titles={road:'億り人ロードマップ',heat:'資産増減カレンダー',stress:'暴落耐性（仮定）',style:'投資スタイル',wrap:'資産版 Wrapped'};
  let rows=[],cells=null,note='';
- if(theme==='road'){rows=v.goals.map(g=>[g.target/1e8+'億円への進捗',pct(g.pct)]);rows.push(['次の1,000万円節目まで',amount(v.remaining)]);note='公開投資資産のみ。到達時期の保証なし。';}
+ if(theme==='road'){rows=v.goals.map(g=>[g.target/1e8+'億円への進捗',masked?'金額非表示':pct(g.pct)]);rows.push(['次の1,000万円節目まで',amount(v.remaining)]);note='公開投資資産のみ。到達時期の保証なし。';}
  else if(theme==='heat'){cells=v;rows=[['対象月',month],['確認できた前暦日差',String(v.filter(c=>c.change!==null).length)+'日']];note='入出金込み評価額差。↑増加 ↓減少 ＝同額 —欠損。';}
  else if(theme==='stress'){rows=[['円評価額の一律変動',pct(shock)],['仮定後の評価額',amount(v.end)],['仮定の評価額差',masked?'金額非表示':sign(v.change)]];note='一律変動の仮定。実際の相場予測ではありません。';}
  else if(theme==='style'){rows=[['商品コード分類',v.label],...v.entries.map(x=>[styleNames[x.key],pct(x.pct)])];note='企業内部の構成、リスク、優劣の診断ではありません。';}
