@@ -36,3 +36,38 @@ input[type=file]{display:block;max-width:100%;width:100%;min-width:0;font:inheri
 #replayCaption{font-size:14px;background:#0b1526;padding:12px;border-radius:10px;user-select:text;-webkit-user-select:text}
 .replay-actions button{flex:1;font-size:14px;padding:8px 3px}
 #replaySave{background:#70e3ce;color:#0b1b2e;border-color:transparent;font-weight:700}
+
+/* Local-only allocation scenario */
+#openPurchase,#buyReset,#useEstimate,#useRequired{display:block;width:100%;margin:12px 0 0}
+#openPurchase{color:#84e6dc;border-color:#356970;background:#193849;font-weight:600}
+#purchase input{display:block;width:100%;min-width:0;max-width:100%;margin-top:5px;font-size:16px}
+.purchase-heading,.purchase-actions,.purchase-item{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.purchase-heading>*,.purchase-item>div{overflow-wrap:anywhere;min-width:0}
+.purchase-heading small{white-space:nowrap;color:#e9c77e}
+.purchase-heading h2{margin:0}
+#purchaseTitle:focus{outline:none}
+.purchase-panel{background:#0c1729;padding:12px;border-radius:12px}
+.purchase-panel label:first-child{margin-top:0}
+.purchase-panel details{border-top:1px solid #29394c;font-size:14px;padding:4px 0}
+.purchase-panel summary{color:#84e6dc}
+#buyEstimate,#buyRequired{overflow-wrap:anywhere}
+.purchase-actions{margin:12px 0 6px}
+.purchase-actions button{flex:1;padding:8px 3px;font-size:14px}
+#buyApply{background:#70e3ce;color:#0b1b2e;font-weight:700}
+.purchase-item{padding:10px 0;border-bottom:1px solid #29394c}
+.purchase-item>div{flex:1}
+.purchase-item button{font-size:14px;flex:none}
+#buyList strong,#buySummary strong{display:block}
+#buySummary:not(:empty){border-left:3px solid #70e3ce;padding:0 12px;margin:14px 0}
+#buyRows{margin-bottom:12px}
+.purchase-row{padding:10px 0;border-bottom:1px solid #29394c}
+.purchase-row .purchase-heading{font-size:14px}
+.purchase-row .purchase-heading span{flex:none;max-width:60%;text-align:right}
+.purchase-row progress{display:block;margin:5px 0;height:7px;accent-color:#a3aec0}
+.purchase-row progress:last-child{accent-color:#70e3ce}
+.purchase-row progress{appearance:none;border:none;border-radius:6px;overflow:hidden;background:#243954;height:6px}
+.purchase-row progress::-webkit-progress-bar{background:#243954}
+.purchase-row progress::-webkit-progress-value{background:#a3aec0;border-radius:6px}
+.purchase-row progress:last-child::-webkit-progress-value{background:#70e3ce}
+.purchase-row progress::-moz-progress-bar{background:#a3aec0}
+.purchase-row progress:last-child::-moz-progress-bar{background:#70e3ce}

@@ -70,6 +70,82 @@ def check_page(page, tab):
         box = button.bounding_box()
         assert box and box["height"] >= 44 and box["width"] >= 44, (tab, box)
 
+def check_purchase(page, source, sample, out, name, full):
+    # The public prices and dates in this scenario are synthetic and internally consistent.
+    check_page(page, "studio")
+    before = page.locator("#replayPng").get_attribute("src")
+    graphic = page.locator("#postGraphicPreview").get_attribute("src")
+    check_page(page, "home")
+    page.locator("#openPurchase").tap()
+    expect(page.locator("#purchaseForm")).to_be_visible()
+    page.locator("#buyBudget").fill("1,000,000")
+    page.locator("#buySymbol").select_option("89311265")
+    page.locator("#buyNav summary").tap()
+    page.locator("#buyUnits").fill("６００，０００")
+    page.locator("#buyPrice").fill("12000")
+    expect(page.locator("#buyEstimate")).to_contain_text("720,000円")
+    page.locator("#useEstimate").tap()
+    page.locator("#buyApply").tap()
+    expect(page.locator("#buySummary")).to_contain_text("30,720,000円")
+    expect(page.locator("#buyApply")).to_be_disabled()
+    expect(page.locator("#buyRemainder")).to_have_text("予算内の上限を入力")
+    page.locator("#buyRemainder").tap()
+    expect(page.locator("#buyAmount")).to_have_value("1000000")
+    expect(page.locator("#buySummary")).to_contain_text("30,720,000円")
+    page.locator("#buySymbol").select_option("VTI")
+    expect(page.locator("#buyNav")).to_be_hidden()
+    page.locator("#buyRemainder").tap()
+    expect(page.locator("#buyAmount")).to_have_value("280000")
+    page.locator("#buyApply").tap()
+    expect(page.locator("#buySummary")).to_contain_text("予算残り 0円")
+    expect(page.locator("#buyRows")).to_contain_text("16.67% → 18.45%")
+    assert page.locator("#buyRows .purchase-row").count() == 10
+    assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1")
+    page.locator("#buySummary").evaluate("el=>el.scrollIntoView({block:'start'})")
+    page.screenshot(path=str(out / f"{name}-purchase.png"))
+    page.locator('[data-purchase-mode="individual"]').tap()
+    assert page.locator("#buyRows .purchase-row").count() == 12
+    expect(page.locator("#buyRows")).to_contain_text("1,720,000円")
+    if full:
+        page.locator('[data-purchase-mode="grouped"]').tap()
+        page.locator("#buyBudget").fill("2000000")
+        page.locator("#buySymbol").select_option("QQQ")
+        page.locator("#buyGoal summary").tap()
+        page.locator("#buyWeight").fill("20")
+        expect(page.locator("#buyRequired")).to_contain_text("600,000円")
+        page.locator("#useRequired").tap()
+        page.locator("#buyApply").tap()
+        expect(page.locator("#buyRows")).to_contain_text("16.67% → 20.00%")
+        page.locator("#buyAmount").fill("500000")
+        page.locator("#buyApply").tap()
+        expect(page.locator("#buySummary")).to_contain_text("31,500,000円")
+        page.locator("#buyBudget").fill("1499999")
+        expect(page.locator("#buyRows")).to_be_empty()
+        expect(page.locator("#buyPending")).to_contain_text("予算を超え")
+        page.locator('button[aria-label="QQQの試算を取消"]').tap()
+        expect(page.locator("#buySummary")).to_contain_text("31,000,000円")
+        page.locator("#buyAmount").fill("987654321")
+        expect(page.locator("#buyApply")).to_be_disabled()
+        check_page(page, "home")
+        expect(page.locator("#total")).to_have_text("30,000,000円")
+        check_page(page, "studio")
+        assert before and before == page.locator("#replayPng").get_attribute("src")
+        assert graphic and graphic == page.locator("#postGraphicPreview").get_attribute("src")
+        check_page(page, "settings")
+        page.locator("#lock").tap()
+        for field in ("buyBudget", "buyAmount", "buyUnits", "buyPrice", "buyWeight"):
+            expect(page.locator("#"+field)).to_have_value("")
+        expect(page.locator("#buyList")).to_be_empty()
+        check_page(page, "plan")
+        page.locator("#buyAmount").fill("123456")
+        page.locator("#buyApply").tap()
+    source.write_text(json.dumps({**sample, "updated_at": datetime.now(timezone.utc).isoformat()}), encoding="utf-8")
+    page.locator("#refresh").tap()
+    expect(page.locator("#buyList")).to_be_empty()
+    expect(page.locator("#buyAmount")).to_have_value("")
+    check_page(page, "studio")
+
+
 def check_replay(page, source, out, name, full):
     from datetime import timedelta
     today = (datetime.now(timezone.utc) + timedelta(hours=9)).date()
@@ -77,6 +153,7 @@ def check_replay(page, source, out, name, full):
     history = [dict(date=str(today - timedelta(days=7-i)), total_jpy=v, complete=True, stale=False)
                for i, v in enumerate(totals) if v is not None]
     sample = {**FIXTURE, 'history': history, 'date': str(today), 'comparisons': {}, 'attribution': None}
+    sample['holdings'] = [{**row, 'curr_date': str(today - timedelta(days=1))} for row in FIXTURE['holdings']]
     source.write_text(json.dumps(sample), encoding="utf-8")
     page.locator("#refresh").tap()
     check_page(page, "home")
@@ -122,6 +199,7 @@ def check_replay(page, source, out, name, full):
         page.locator("#replayCopy").tap()
         expect(page.locator("#replayStatus")).to_contain_text("手動でコピー")
         assert page.evaluate("getSelection().toString()") == page.locator("#replayCaption").text_content()
+    check_purchase(page, source, sample, out, name, full)
     source.write_text(json.dumps({**sample, "status": "degraded"}), encoding="utf-8")
     page.locator("#refresh").tap()
     expect(img).to_be_hidden()
@@ -518,7 +596,7 @@ def run(browser_type, name, device, url, out, source, full=False):
         assert all(m=="GET" and "2345.67" not in u+b and PASS not in u+b and "2027-01-15" not in u+b for m,u,b in outbound), outbound
         assert not errors, errors
     check_replay(page, source, out, name, full)
-    assert all(m == "GET" and "9876.54" not in u+b for m,u,b in outbound)
+    assert all(m == "GET" and "9876.54" not in u+b and "987654321" not in u+b for m,u,b in outbound)
     assert not errors, errors
     context.close()
     browser.close()
