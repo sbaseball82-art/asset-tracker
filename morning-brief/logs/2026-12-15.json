@@ -1,0 +1,72 @@
+{
+ "date": "2026-12-15",
+ "generated_at": "2026-12-17T01:39:42",
+ "max_cards": 2,
+ "adopted": [
+  {
+   "ticker": "^GSPC",
+   "name": "S&P500",
+   "theme": "指数",
+   "headline": "材料待ち S&P500 +1.17%",
+   "conclusion": "値動きはあったが裏取りが揃わず見送り",
+   "score": null,
+   "score_parts": null,
+   "n_media": 0,
+   "sns_heat": 0.0,
+   "slot": 1,
+   "template_id": "T1",
+   "topic_tag": "quiet",
+   "numbers": [
+    {
+     "label": "S&P500",
+     "value": "+1.17%",
+     "sub": "6,974",
+     "source": "yfinance終値",
+     "asof": "2026-12-16"
+    },
+    {
+     "label": "ナスダック",
+     "value": "+1.48%",
+     "sub": "23,448",
+     "source": "yfinance終値",
+     "asof": "2026-12-16"
+    },
+    {
+     "label": "ドル円",
+     "value": "+0.17%",
+     "sub": "162.07円",
+     "source": "yfinance終値",
+     "asof": "2026-12-16"
+    },
+    {
+     "label": "米10年金利",
+     "value": "+6bp",
+     "sub": "4.89%",
+     "source": "yfinance終値",
+     "asof": "2026-12-16"
+    }
+   ],
+   "files": [
+    "/home/runner/work/asset-tracker/asset-tracker/morning-brief/out/2026-12-15_1.png",
+    "/home/runner/work/asset-tracker/asset-tracker/morning-brief/out/2026-12-15_1.txt"
+   ]
+  }
+ ],
+ "skipped": [
+  {
+   "ticker": "HDV",
+   "score": 0.3188,
+   "unmet": [
+    "スコア0.32が閾値0.45未満（材料薄）"
+   ]
+  },
+  {
+   "ticker": "SCHD",
+   "score": 0.313,
+   "unmet": [
+    "スコア0.31が閾値0.45未満（材料薄）"
+   ]
+  }
+ ],
+ "note": "quiet_day:gate_failed"
+}
