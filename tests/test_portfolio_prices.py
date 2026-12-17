@@ -35,12 +35,19 @@ def public_data():
             "history": [{"date": "2026-10-29", "total_jpy": total, "cash_flow_jpy": 0}]}
 
 
+def assert_registered_symbols(data):
+    assert set(data["etf"]) == {"VTI", "VYM", "HDV", "QQQ", "DRAM", "VT", "SPYD"}
+    assert set(data["fund"]) == {"29313233", "79314186", "89311199", "89311265", "04311181", "8931224C"}
+    assert set(data["stocks"]) == {"FTNT"}
+    assert len(set(data["etf"]) | set(data["fund"]) | set(data["stocks"])) == 14
+
+
 def test_config_reads_all_quantities_from_holdings():
     holdings = json.loads((Path(__file__).parents[1] / "holdings.json").read_text())
     assert {s: row[1] for s, row in config.ETF_HOLDINGS.items()} == holdings["etf"]
     assert {s: row[1] for s, row in config.FUND_HOLDINGS.items()} == holdings["fund"]
     assert config.load_stocks()["FTNT"]["shares"] == holdings["stocks"]["FTNT"]["shares"]
-    assert len(holdings["etf"]) + len(holdings["fund"]) + len(holdings["stocks"]) == 12
+    assert_registered_symbols(holdings)
 
 
 def test_requested_stock_quantity_82_has_exact_yen_value():
@@ -69,15 +76,37 @@ def test_dollar_cost_does_not_guess_purchase_fx():
     assert row["unrealized_jpy"] == 17500
 
 
-def test_twelve_holdings_and_first_integrated_history_is_separate():
+def test_all_products_and_first_integrated_history_is_separate():
     public = public_data()
     result = prices.portfolio_snapshot(public, {}, {"FTNT": prices.stock_valuation(META, QUOTE, FX)}, NOW)
-    assert len(result["etf"]) + len(result["fund"]) + len(result["stocks"]) == 12
+    assert_registered_symbols(result)
     assert result["total_jpy"] == public["total_jpy"] + 115500
     assert result["legacy_history"] == public["history"]
     assert len(result["history"]) == 1
     assert result["history"][0]["cash_flow_jpy"] == 0
     assert all(v is None for v in result["comparisons"].values())
+
+
+def test_registering_etfs_and_additional_fund_units_only_counts_the_difference_once():
+    public = public_data()
+    stock = {"FTNT": prices.stock_valuation(META, QUOTE, FX)}
+    old = prices.portfolio_snapshot(public, {}, stock, NOW)
+    # Simulate two unregistered instruments and partial fund balances.
+    added = sum(old["etf"].pop(symbol)["curr_jpy"] for symbol in ("VT", "SPYD"))
+    for symbol in ("29313233", "89311265"):
+        old["fund"][symbol]["units"] -= 1
+        old["fund"][symbol]["curr_jpy"] -= 1
+        added += 1  # Fund price in this fixture is JPY 10,000 per 10,000 units.
+    old["history"][-1]["total_jpy"] -= added
+    old["total_jpy"] -= added
+    public["date"] = "2026-10-31"
+    tomorrow = NOW + timedelta(days=1)
+    current = prices.portfolio_snapshot(public, old, stock, tomorrow)
+    assert current["comparisons"]["day"]["cash_flow_jpy"] == added
+    assert current["comparisons"]["day"]["change_jpy"] == 0
+    repeated = prices.portfolio_snapshot(public, current, stock, tomorrow)
+    assert repeated["history"] == current["history"]
+    assert repeated["comparisons"] == current["comparisons"]
 
 
 def test_buying_more_is_not_market_profit_and_rerun_is_idempotent():

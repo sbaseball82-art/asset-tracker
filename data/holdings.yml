@@ -1,60 +1,70 @@
-generated_at: 2026-12-17 11:56 JST
+generated_at: 2026-12-17 15:53 JST
 source: data.json（毎朝の自動取得結果）
-total_jpy: 32613065
-usdjpy: 162.097
+total_jpy: 35106667
+usdjpy: 162.121
 funds:
 - id: VTI
   name: VTI 全米株式ETF
   kind: etf
-  value_jpy: 10755249
-  share_pct: 32.98
+  value_jpy: 10869386
+  share_pct: 30.96
 - id: VYM
   name: VYM 米国高配当ETF
   kind: etf
-  value_jpy: 7741861
-  share_pct: 23.74
+  value_jpy: 7788170
+  share_pct: 22.18
 - id: 04311181
   name: iFreeNEXT FANG+
   kind: fund
   value_jpy: 3331908
-  share_pct: 10.22
+  share_pct: 9.49
 - id: '89311199'
   name: SBI・V・S&P500
   kind: fund
   value_jpy: 3203994
-  share_pct: 9.82
+  share_pct: 9.13
+- id: '89311265'
+  name: SBI NASDAQ100
+  kind: fund
+  value_jpy: 2854332
+  share_pct: 8.13
 - id: 8931224C
   name: SBI S 米国高配当(年4回)
   kind: fund
   value_jpy: 2514723
-  share_pct: 7.71
+  share_pct: 7.16
 - id: HDV
   name: HDV 米国高配当ETF
   kind: etf
-  value_jpy: 2317274
-  share_pct: 7.11
+  value_jpy: 2317617
+  share_pct: 6.6
 - id: QQQ
   name: QQQ ナスダック100ETF
   kind: etf
-  value_jpy: 1624938
-  share_pct: 4.98
-- id: '89311265'
-  name: SBI NASDAQ100
-  kind: fund
-  value_jpy: 692078
-  share_pct: 2.12
+  value_jpy: 1657369
+  share_pct: 4.72
 - id: '29313233'
   name: ニッセイNASDAQ100
   kind: fund
-  value_jpy: 229389
-  share_pct: 0.7
+  value_jpy: 328591
+  share_pct: 0.94
 - id: '79314186'
   name: イノベーションAI
   kind: fund
   value_jpy: 195410
-  share_pct: 0.6
+  share_pct: 0.56
+- id: VT
+  name: VT 全世界株式ETF
+  kind: etf
+  value_jpy: 23368
+  share_pct: 0.07
+- id: SPYD
+  name: SPYD 米国高配当ETF
+  kind: etf
+  value_jpy: 15087
+  share_pct: 0.04
 - id: DRAM
   name: DRAM メモリ半導体ETF
   kind: etf
-  value_jpy: 6241
+  value_jpy: 6712
   share_pct: 0.02

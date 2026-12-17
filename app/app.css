@@ -16,8 +16,8 @@ input[type=file]{display:block;max-width:100%;width:100%;min-width:0;font:inheri
 #shareLab{scroll-margin-top:110px}#shareLab details{border-top:1px solid #29394c;padding:5px 0 12px}#shareLab summary{font-weight:600;color:#e0b45c}#shareLab input:not([type=checkbox]){display:block;width:100%;min-width:0;max-width:100%}.lab-heat{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin:8px 0}.lab-cell{min-height:37px;text-align:center;border-radius:5px;font-size:11px;line-height:1.3;padding:4px 1px;background:#27374e;overflow-wrap:anywhere}.lab-cell.up{background:#175945;color:#fff}.lab-cell.down{background:#813b49;color:#fff}.lab-cell.flat{background:#526079;color:#fff}.lab-cell.blank{background:transparent}.lab-cell small{display:block;font-size:10px;color:inherit}#shareLab progress{margin:2px 0 7px}
 
 /* Public balance replay */
-#openReplay{display:flex;align-items:center;justify-content:space-between;width:100%;gap:4px;margin:12px 0 0;background:#193849;color:#82e6da;border-color:#356970;font-size:14px;font-weight:600}
-#openReplay small{color:#c2ddd9;font-size:11px}
+#openHoldings,#openReplay{display:flex;align-items:center;justify-content:space-between;width:100%;gap:4px;margin:12px 0 0;background:#193849;color:#82e6da;border-color:#356970;font-size:14px;font-weight:600}
+#openHoldings small,#openReplay small{color:#c2ddd9;font-size:11px}
 .replay-heading,.replay-score,.replay-controls,.replay-actions{display:flex;align-items:center;justify-content:space-between;gap:6px}
 .replay-heading h2,#replayNote{margin:0}
 #replayTitle:focus{outline:none}
@@ -71,3 +71,14 @@ input[type=file]{display:block;max-width:100%;width:100%;min-width:0;font:inheri
 .purchase-row progress:last-child::-webkit-progress-value{background:#70e3ce}
 .purchase-row progress::-moz-progress-bar{background:#a3aec0}
 .purchase-row progress:last-child::-moz-progress-bar{background:#70e3ce}
+
+#day small{display:block;margin-top:2px}
+#holdingSummary,.holding-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 8px;align-items:baseline}
+#holdingSummary{color:#81e3d7;font-weight:700;margin:8px 0}
+.holding-row{padding:13px 0;border-top:1px solid #2b3d56;overflow-wrap:anywhere}
+.holding-row:first-child{margin-top:12px}
+.holding-row:last-child{padding-bottom:0}
+.holding-row strong{font-size:15px}
+.holding-row strong:nth-child(2),.holding-row small:last-child{text-align:right}
+.holding-count{font-weight:600;font-size:14px;color:#81e3d7}
+@media(max-width:374px){.holding-row strong,.holding-count{font-size:13px}.holding-row small{font-size:11px}}
