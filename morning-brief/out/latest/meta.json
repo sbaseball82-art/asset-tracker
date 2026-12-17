@@ -1,10 +1,18 @@
 [
  {
   "slot": 1,
-  "template_id": "T1",
-  "topic_tag": "quiet",
-  "ticker": "^GSPC",
-  "score": null,
-  "headline": "材料待ち S&P500 +1.17%"
+  "template_id": "T2",
+  "topic_tag": "semiconductor",
+  "ticker": "NVDA",
+  "score": 0.6861,
+  "headline": "エヌビディア急騰 +12%"
+ },
+ {
+  "slot": 2,
+  "template_id": "T4",
+  "topic_tag": "macro",
+  "ticker": "^IXIC",
+  "score": 0.653,
+  "headline": "ナスダック総合大幅高 +4%"
  }
 ]

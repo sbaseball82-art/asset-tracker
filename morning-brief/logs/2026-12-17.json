@@ -1,0 +1,150 @@
+{
+ "date": "2026-12-17",
+ "generated_at": "2026-12-17T23:56:19",
+ "max_cards": 2,
+ "adopted": [
+  {
+   "ticker": "NVDA",
+   "name": "エヌビディア",
+   "theme": "半導体",
+   "headline": "エヌビディア急騰 +12%",
+   "conclusion": "エヌビディアのz=+2.4σは半導体見通しの修正を示唆",
+   "score": 0.6861,
+   "score_parts": {
+    "z": 0.2082,
+    "volume": 0.0969,
+    "media": 0.2,
+    "sns": 0.001,
+    "holdings": 0.1,
+    "calendar": 0.0,
+    "global": 0.08,
+    "learn": 0.0
+   },
+   "n_media": 14,
+   "sns_heat": 0.01,
+   "slot": 1,
+   "template_id": "T2",
+   "topic_tag": "semiconductor",
+   "numbers": [
+    {
+     "label": "エヌビディア 日次",
+     "value": "+11.8%",
+     "sub": "z=+2.4σ",
+     "source": "yfinance終値",
+     "asof": "2026-12-17"
+    },
+    {
+     "label": "出来高 20日比",
+     "value": "1.2倍",
+     "sub": "当日/平均",
+     "source": "yfinance出来高",
+     "asof": "2026-12-17"
+    },
+    {
+     "label": "6ヶ月騰落",
+     "value": "-34.4%",
+     "sub": "エヌビディア",
+     "source": "yfinance終値",
+     "asof": "2026-12-17"
+    },
+    {
+     "label": "S&P500 日次",
+     "value": "+3.2%",
+     "sub": "同日",
+     "source": "yfinance終値",
+     "asof": "2026-12-17"
+    },
+    {
+     "label": "SOX指数 日次",
+     "value": "+8.6%",
+     "sub": "同日",
+     "source": "yfinance終値",
+     "asof": "2026-12-17"
+    },
+    {
+     "label": "米10年利回り",
+     "value": "4.99%",
+     "sub": "2026-12-17",
+     "source": "米財務省",
+     "asof": "2026-12-17"
+    }
+   ],
+   "files": [
+    "/home/runner/work/asset-tracker/asset-tracker/morning-brief/out/2026-12-17_1.png",
+    "/home/runner/work/asset-tracker/asset-tracker/morning-brief/out/2026-12-17_1.txt"
+   ]
+  },
+  {
+   "ticker": "^IXIC",
+   "name": "ナスダック総合",
+   "theme": "指数",
+   "headline": "ナスダック総合大幅高 +4%",
+   "conclusion": "ナスダック総合のz=+2.4σは指数見通しの修正を示唆",
+   "score": 0.653,
+   "score_parts": {
+    "z": 0.2107,
+    "volume": 0.0723,
+    "media": 0.2,
+    "sns": 0.0,
+    "holdings": 0.09,
+    "calendar": 0.0,
+    "global": 0.08,
+    "learn": 0.0
+   },
+   "n_media": 10,
+   "sns_heat": 0.0,
+   "slot": 2,
+   "template_id": "T4",
+   "topic_tag": "macro",
+   "numbers": [
+    {
+     "label": "ナスダック総合 日次",
+     "value": "+4.1%",
+     "sub": "z=+2.4σ",
+     "source": "yfinance終値",
+     "asof": "2026-12-17"
+    },
+    {
+     "label": "出来高 20日比",
+     "value": "0.9倍",
+     "sub": "当日/平均",
+     "source": "yfinance出来高",
+     "asof": "2026-12-17"
+    },
+    {
+     "label": "6ヶ月騰落",
+     "value": "-7.9%",
+     "sub": "ナスダック総合",
+     "source": "yfinance終値",
+     "asof": "2026-12-17"
+    },
+    {
+     "label": "S&P500 日次",
+     "value": "+3.2%",
+     "sub": "同日",
+     "source": "yfinance終値",
+     "asof": "2026-12-17"
+    },
+    {
+     "label": "SOX指数 日次",
+     "value": "+8.6%",
+     "sub": "同日",
+     "source": "yfinance終値",
+     "asof": "2026-12-17"
+    },
+    {
+     "label": "米10年利回り",
+     "value": "4.99%",
+     "sub": "2026-12-17",
+     "source": "米財務省",
+     "asof": "2026-12-17"
+    }
+   ],
+   "files": [
+    "/home/runner/work/asset-tracker/asset-tracker/morning-brief/out/2026-12-17_2.png",
+    "/home/runner/work/asset-tracker/asset-tracker/morning-brief/out/2026-12-17_2.txt"
+   ]
+  }
+ ],
+ "skipped": []
+}
