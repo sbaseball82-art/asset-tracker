@@ -81,7 +81,7 @@ export function compareBenchmarks(bridge,start,end,flows,levels,confirmed){
  }
  return {actual:bridge.end,sp:out[0],nasdaq:out[1]};
 }
-const styleGroups={growth:new Set(['QQQ','29313233','89311265','04311181','79314186']),income:new Set(['VYM','HDV','SCHD','8931224C']),broad:new Set(['VTI','VOO','89311199'])};
+const styleGroups={growth:new Set(['QQQ','29313233','89311265','04311181','79314186']),income:new Set(['VYM','HDV','SPYD','SCHD','8931224C']),broad:new Set(['VTI','VT','VOO','89311199'])};
 export function investmentStyle(rows,total){
  if(!allocationGroups(rows,total))return null;
  const amounts={growth:0,income:0,broad:0,unknown:0};

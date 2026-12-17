@@ -331,18 +331,56 @@ function renderLookthrough(ok){
  box.append(el('small','商品ペア一致額は共通企業ごとの小さい側の金額の合計。ペア間で合算不可。企業統合は確認済み株式クラスのみ。'));
  const sources=el('details');sources.append(el('summary','構成比の基準日・代用情報'));for(const [s,v] of Object.entries(r.sources||{}))line(sources,displaySymbol(s),String(v.as_of||'未確認')+(v.proxy?' ／ 代用 '+v.proxy:''));box.append(sources);
 }
+let holdingKind='all';
+function renderHoldings(){
+ const list=$('holdings'),summary=$('holdingSummary');
+ const rows=Array.isArray(data?.holdings)?data.holdings:[];
+ const active=rows.filter(r=>holdingKind==='all'||r.category===holdingKind);
+ const total=current(),verified=total!==null&&allocationGroups(rows,total)!==null;
+ set('holdingHint',verified?rows.length+'銘柄の内訳 ›':'銘柄別の内訳 ›');
+ for(const b of document.querySelectorAll('[data-holding-kind]'))b.setAttribute('aria-pressed',String(b.dataset.holdingKind===holdingKind));
+ list.replaceChildren();summary.replaceChildren();
+ if(!rows.length){list.append(el('p','保有銘柄データ未取得'));return;}
+ if(!active.length){summary.append(el('span','該当銘柄なし'));return;}
+ const subtotal=verified?active.reduce((sum,r)=>sum+r.curr_jpy,0):null;
+ summary.append(el('span',active.length+'銘柄'+(holdingKind==='all'?' 合計':' 小計')),el('span',yen(subtotal)));
+ for(const r of active.sort((a,b)=>(b.curr_jpy??-1)-(a.curr_jpy??-1))){
+  const item=el('div');item.className='holding-row';
+  const fund=r.category==='fund';
+  const name=typeof r.name==='string'?r.name.trim():'';
+  const caption=fund?(name||displaySymbol(r.symbol)):(name&&name!==r.symbol&&!name.startsWith(r.symbol+' ')?r.symbol+' / '+name:name||r.symbol);
+  const unit=fund?'口':'株';
+  const known=verified&&['stocks','etf','fund'].includes(r.category)&&Number.isSafeInteger(r.quantity)&&r.quantity>=0;
+  const count=el('span',known?r.quantity.toLocaleString('ja-JP')+unit:'数量未確認');
+  count.className=known?'holding-count':'muted';
+  const rate=finite(r.change_pct)?(r.change_pct>0?'+':'')+pct(r.change_pct):'騰落率未確認';
+  item.append(el('strong',caption),el('strong',(r.stale?'旧価格 ':'')+yen(r.curr_jpy)),count,el('small',(r.curr_date||'日付不明')+' · '+rate));
+  list.append(item);
+ }
+}
+for(const button of document.querySelectorAll('[data-holding-kind]'))button.addEventListener('click',()=>{
+ holdingKind=button.dataset.holdingKind;renderHoldings();
+});
+$('openHoldings').addEventListener('click',()=>{
+ holdingKind='all';renderHoldings();
+ document.querySelector('nav button[data-tab="analysis"]').click();
+ $('holdingsTitle').focus({preventScroll:true});
+ $('holdingsCard').scrollIntoView({block:'start'});
+});
 function render(){
  const total=current(),ok=total!==null;
  set('total',ok?yen(total):'算出保留');set('status',ok?'公開データを反映':'データ要確認');
  set('asof','資産記録日 '+(data?.date||'不明')+' ／ 取得日時 '+(Number.isFinite(publicStamp(data?.updated_at))?new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(publicStamp(data.updated_at)))+' JST':'不明'));set('quality',data?.status==='degraded'?'旧価格等を含むため算出保留':data?.complete===false?'価格不足':data&&!snapshotFresh()?'更新日時が古いか不正なため算出保留':ok?'検証済み公開資産（取得日時を表示）':data?'価格基準日・更新日時をご確認ください。':'公開データ未取得');
- const day=data?.comparisons?.day;set('day',ok&&day?'前日比 '+sign(day.change_jpy)+'（'+pct(day.change_pct)+'）':'前日比 未確認');$('day').className=ok&&finite(day?.change_jpy)?day.change_jpy>=0?'positive':'negative':'muted';
+ const day=data?.comparisons?.day;
+ set('day',ok&&day?'前日比 '+sign(day.change_jpy)+'（'+pct(day.change_pct)+'）':'前日比 未確認');
+ if(ok&&finite(day?.cash_flow_jpy)&&day.cash_flow_jpy!==0)$('day').append(el('small','数量の増減による概算拠出を除いて計算'));
+ $('day').className=ok&&finite(day?.change_jpy)?day.change_jpy>=0?'positive':'negative':'muted';
  const quick=$('homeComparisons');quick.replaceChildren();for(const [key,label] of [['week','週間・概算拠出調整後'],['month','月間・概算拠出調整後']]){const item=el('div'),value=ok?data.comparisons?.[key]:null;const amount=el('strong',value?sign(value.change_jpy):'未確認');if(finite(value?.change_jpy))amount.className=value.change_jpy>=0?'positive':'negative';item.append(el('small',label),amount,el('small',pct(value?.change_pct)));quick.append(item);}
  const goals=$('goals');goals.replaceChildren();const rings=el('div');rings.className='viz-rings';for(const target of [1e8,2e8,3e8])ring(rings,ok?total:null,target,target/1e8+'億円',ok?'残り '+yen(Math.max(0,target-total)):'未確認');goals.append(rings);
  const comps=$('comparisons');comps.replaceChildren();for(const [k,l] of [['day','前日'],['week','先週'],['month','先月'],['ytd','年初来']]){const c=ok?data.comparisons?.[k]:null;line(comps,l,c?sign(c.change_jpy)+' / '+pct(c.change_pct):'未確認');if(c){line(comps,'　総額差 / 概算拠出',sign(c.gross_change_jpy)+' / '+sign(c.cash_flow_jpy));}}
  renderAttribution(ok);renderDividends(ok);renderIncome();
- const holdings=$('holdings');holdings.replaceChildren();const rows=Array.isArray(data?.holdings)?data.holdings:[];for(const r of [...rows].sort((a,b)=>(b.curr_jpy??-1)-(a.curr_jpy??-1))){line(holdings,r.category==='fund'?(displaySymbol(r.symbol)===r.name?r.name:displaySymbol(r.symbol)+' / '+r.name):r.symbol+' / '+r.name,(r.stale?'旧価格 ':'')+yen(r.curr_jpy)+' · '+pct(r.change_pct)+' · '+(r.curr_date||'日付不明'));}
+ const rows=Array.isArray(data?.holdings)?data.holdings:[];renderHoldings();
  renderAllocation(ok,total,rows);renderRisk(ok,total,rows);
- if(!rows.length)holdings.append(el('p','保有銘柄データ未取得'));
  const fx=data?.direct_usd_per_yen_jpy;set('fx',ok&&finite(fx)?'ドル円1円変動あたり '+yen(fx):'未確認');
  const brief=$('brief');brief.replaceChildren();
  const report=ok?morningBrief(data):null;
