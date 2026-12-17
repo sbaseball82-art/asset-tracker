@@ -3,6 +3,8 @@ import {emptyIncome,validateIncome,summarizeIncome,monthlyIncome,incomeBySymbol,
 import {MAX_BACKUP_BYTES,parseEnvelope,seal,unseal} from './private-storage.mjs';
 import {finite,validAmount,parseAmount,publicStamp,publicSnapshotFresh,selectPublicSnapshot,registeredTotal,dcYenInput,dcMetrics,investmentCapacity,project,requiredMonthlyYen,hitYear,instrumentLabel,allocationGroups,historyWindow,historyStats,balanceDrawdown,allocationConcentration,morningBrief} from './model.mjs';
 import {setupShareLab} from './share-lab.mjs';
+import {setupReplay} from './replay.mjs';
+import {setupPurchase} from './purchase.mjs';
 let shareLab=null;
 const $=id=>document.getElementById(id), yen=v=>finite(v)?Math.round(v).toLocaleString('ja-JP')+'円':'未確認', man=v=>finite(v)?v.toLocaleString('ja-JP',{maximumFractionDigits:2})+'万円':'未確認', sign=v=>finite(v)?(v>0?'+':'')+yen(v):'未確認', pct=v=>finite(v)?v.toFixed(2)+'%':'未確認';
 const set=(id,v)=>{$(id).textContent=v;}, el=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
@@ -28,6 +30,12 @@ function renderDc(){
  line(box,'評価損益',sign(metrics?.profit));
  line(box,'取得金額に対する損益率',pct(metrics?.profitPct));
  line(box,'年間信託報酬の概算',yen(metrics?.annualFee));
+ const home=$('dcHomeMetrics');
+ set('dcHomeBalance',metrics?yen(metrics.balance):'未登録・要確認');
+ home.replaceChildren();
+ line(home,'評価損益',sign(metrics?.profit));
+ line(home,'取得金額に対する損益率',pct(metrics?.profitPct));
+ line(home,'年間信託報酬の概算',yen(metrics?.annualFee));
 }
 function updatePlan(){
  renderDc();
@@ -357,7 +365,7 @@ function render(){
  aiText=report?'次の公開データだけを日本語で分析してください。①資産増減（概算拠出調整後）②株価・為替・基準価額の寄与（価格日と資産記録日は別）③商品集中度と入出金込み評価額の下落幅④税引前配当参考額とカバー率⑤未確認事項。取得できない数値は推測せず、売買推奨や個人資産の推定はしないでください。\n'+JSON.stringify(report):'';
  $('aiManual').value=aiText;$('aiFallback').hidden=true;$('aiFallback').open=false;
  set('post',postText||'確認できる前日比データがないため投稿案を生成しません。');$('copyPost').disabled=!postText;$('copyAI').disabled=!aiText;
- renderChart();updatePlan();shareLab?.render();
+ renderChart();updatePlan();shareLab?.render();balanceReplay.render();purchase.render();
 }
 async function fetchPublic(url){
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);
@@ -382,6 +390,11 @@ async function refresh(){const id=++refreshId;try{
   else if(fallback&&current()!==null)set('status','公開時点データを反映（取得日時を確認）');
  }catch(e){if(id!==refreshId)return;data=null;render();set('status','取得失敗・要確認');}}
 for(const b of document.querySelectorAll('nav button'))b.addEventListener('click',()=>{for(const s of document.querySelectorAll('main>section'))s.hidden=s.id!==b.dataset.tab;for(const n of document.querySelectorAll('nav button'))n.removeAttribute('aria-current');b.setAttribute('aria-current','page');window.scrollTo(0,0);});
+$('openDc').addEventListener('click',()=>{
+ document.querySelector('nav button[data-tab="plan"]').click();
+ $('dcDetails').open=true;
+ $('dcDetails').scrollIntoView({block:'start'});
+});
 $('openDividends').addEventListener('click',()=>{document.querySelector('nav button[data-tab="analysis"]').click();$('dividendDetailCard').scrollIntoView({block:'start'});});
 for(const id of [...ids,'verified'])$(id).addEventListener('input',()=>{if(id.startsWith('asset'))$('verified').checked=false;if(id==='asset4')resetDcInputs();updatePlan();});
 $('applyDcYen').addEventListener('click',()=>{
@@ -396,7 +409,7 @@ $('applyDcYen').addEventListener('click',()=>{
 for(const id of ['dcCost','dcFee'])$(id).addEventListener('input',renderDc);
 $('applyCapacity').addEventListener('click',()=>{const cap=investmentCapacity(parseAmount($('net').value),parseAmount($('expenses').value));if(cap!==null&&cap>=0){$('annual').value=String(cap);updatePlan();}});
 const storageKey='asset-log-pro:private:encrypted:v1';
-function resetPrivate(){resetDcInputs();shareLab?.reset();income=emptyIncome();for(const id of ['receiptSymbol','receiptGross','receiptNet','scheduleSymbol','scheduleEx','schedulePay','simIncome'])$(id).value='';$('receiptDate').value=localDay();$('incomeYear').value=localDay().slice(0,4);$('receiptAccount').selectedIndex=0;$('receiptKind').selectedIndex=0;$('simYield').value='3';$('simGrowth').value='2';$('simReinvest').value='100';set('incomeStatus','');set('scheduleStatus','');for(const id of ids)$(id).value=id==='annual'?'0':id==='rate'?'5':id==='base'?'public':'';$('verified').checked=false;$('passphrase').value='';updatePlan();renderIncome();}
+function resetPrivate(){purchase.reset();resetDcInputs();shareLab?.reset();income=emptyIncome();for(const id of ['receiptSymbol','receiptGross','receiptNet','scheduleSymbol','scheduleEx','schedulePay','simIncome'])$(id).value='';$('receiptDate').value=localDay();$('incomeYear').value=localDay().slice(0,4);$('receiptAccount').selectedIndex=0;$('receiptKind').selectedIndex=0;$('simYield').value='3';$('simGrowth').value='2';$('simReinvest').value='100';set('incomeStatus','');set('scheduleStatus','');for(const id of ids)$(id).value=id==='annual'?'0':id==='rate'?'5':id==='base'?'public':'';$('verified').checked=false;$('passphrase').value='';updatePlan();renderIncome();}
 function restorePrivate(plain){resetPrivate();for(const id of ids)$(id).value=plain.fields[id];$('verified').checked=false;income=plain.income??emptyIncome();updatePlan();renderIncome();}
 const storageControls=['save','unlock','lock','clear','exportBackup','importBackup','backupFile','passphrase'];
 let storageBusy=false;
@@ -470,6 +483,8 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catc
 for(const b of document.querySelectorAll('[data-history-days]'))b.addEventListener('click',()=>{historyDays=b.dataset.historyDays==='all'?null:Number(b.dataset.historyDays);for(const other of document.querySelectorAll('[data-history-days]'))other.setAttribute('aria-pressed',String(other===b));renderChart();});
 for(const b of document.querySelectorAll('[data-allocation-mode]'))b.addEventListener('click',()=>{allocationMode=b.dataset.allocationMode;for(const other of document.querySelectorAll('[data-allocation-mode]'))other.setAttribute('aria-pressed',String(other===b));const total=current();renderAllocation(total!==null,total,Array.isArray(data?.holdings)?data.holdings:[]);});
 for(const b of document.querySelectorAll('[data-risk-days]'))b.addEventListener('click',()=>{riskDays=b.dataset.riskDays==='all'?null:Number(b.dataset.riskDays);for(const other of document.querySelectorAll('[data-risk-days]'))other.setAttribute('aria-pressed',String(other===b));renderRiskHistory();});
+const purchase=setupPurchase(()=>current()===null?null:data);
+const balanceReplay=setupReplay(()=>current()===null?null:data);
 shareLab=setupShareLab({snapshot:()=>current()===null?null:data,receipts:()=>income.receipts});
 $('openShareLab').addEventListener('click',()=>{document.querySelector('nav button[data-tab="studio"]').click();$('shareLab').scrollIntoView({block:'start'});});
 updatePlan();renderIncome();refresh();
