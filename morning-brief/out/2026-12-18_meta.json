@@ -1,0 +1,18 @@
+[
+ {
+  "slot": 1,
+  "template_id": "T3",
+  "topic_tag": "ai",
+  "ticker": "AAPL",
+  "score": 0.684,
+  "headline": "アップル上昇 +3%"
+ },
+ {
+  "slot": 2,
+  "template_id": "T6",
+  "topic_tag": "ai",
+  "ticker": "MSFT",
+  "score": 0.6566,
+  "headline": "マイクロソフト上昇 +3%"
+ }
+]
