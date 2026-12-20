@@ -236,6 +236,7 @@ def run(browser_type, name, device, url, out, source, full=False):
     page.locator("#incomeCard summary").filter(has_text="増配率と受取額").tap()
     expect(page.locator("#lifeGrowth")).to_contain_text("+7.55%")
     page.locator("#lifeGrowth").screenshot(path=str(out / f"{name}-growth.png"))
+    page.locator("#incomeCard summary").filter(has_text="増配率と受取額").tap()
     check_page(page,"plan")
     for key,val in dict(self=1234,partner=456,cash=45,locked=60,value=3000,
                         balance=1200,age=41,ownPay=51,partnerPay=21,cost=19,
@@ -314,7 +315,17 @@ def run(browser_type, name, device, url, out, source, full=False):
     page.screenshot(path=str(out / f"{name}-holdings.png"))
     for tab in ["home", "analysis", "plan", "studio", "settings"]:
         check_page(page, tab)
-        page.screenshot(path=str(out / f"{name}-{tab}.png"), full_page=True)
+        # WebKit caps bitmaps at 32767 device pixels. Keep the full page and
+        # original emulated screen density, exporting only the image at CSS scale.
+        size = page.evaluate("({w:document.documentElement.scrollWidth,h:document.documentElement.scrollHeight,d:devicePixelRatio})")
+        tile = int(30000 / size["d"])
+        if size["h"] <= tile:
+            page.screenshot(path=str(out / f"{name}-{tab}.png"), full_page=True)
+        else:
+            for y in range(0, size["h"], tile):
+                suffix = f"-{y}" if y else ""
+                page.screenshot(path=str(out / f"{name}-{tab}{suffix}.png"), full_page=True, scale="css",
+                                clip=dict(x=0, y=y, width=size["w"], height=min(tile, size["h"]-y)))
     if full:
         check_page(page,"home")
         expect(page.locator("#dcHomeBalance")).to_have_text("未登録・要確認")
