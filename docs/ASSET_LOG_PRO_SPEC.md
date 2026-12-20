@@ -139,3 +139,14 @@ ChatGPTを設計・進捗・検証の中心とし、Codexを実装・独立レ�
 - ホームの「保有数量を確認」から分析の「保有銘柄」を開く。投資信託は口、ETFと個別株は株で表示。商品種別の小計と価格の基準日を表示する。数量の差に当日価格を掛けた概算拠出は運用変動から除く。
 - リポジトリの portfolio.json をビルドするときだけ、公開済み holdings.json と商品・種別・整数数量が全件一致すれば holdings[].quantity に集計値を付ける。公開前に再照合する。口座別の内訳、約定履歴、取得原価は公開しない。旧形式の数量欠損は「数量未確認」と表示する。
 - 最新残高は買付数量を含めた総数で登録する。日次処理の再実行では同日の過去の概算拠出を引き継ぎ、登録済みの数量を再加算しない。
+
+## 世帯・住宅・リタイア試算
+- 資産形成タブ。世帯合計は本人と配偶者の金融資産の和。現預金とDC等は内数。本人の公開＋追加資産合計は重複確認後に任意転記。世帯の入力は一時的で、暗号化データ・共有・公開集計にも含めず、ロック・復元・離脱時に消去。
+- 純資産にのみ自宅時価−残債を加算。試算は同じ起点から残りの全期間を一定金利で元利均等返済（ボーナス・繰上・借換なし）。上昇幅は%pt。生活費に返済を再計上しない。
+- 実効年利を月利換算、現預金枠は無利息。月末の余剰を全額運用し、不足時は流動資産から引き出す。DC等は運用し目標に含めるが引出不可。配当込み・名目・税費用なし。本人の就労年数後に本人手取りを退職後の金額に置換。給与・年金等の増減を仮定しない。一定の生活費上昇率を返済以外に適用。
+- 配偶者の退職を1年刻みで走査。退職時から期間末まで毎月の支出×指定月数をDC等以外で維持できる最初の候補。退職前を含め資金不足で中断。3億円への初到達は月次。試算期間後の生活や相場急変を保証しない。
+
+## 配当の同期比較・入金目安
+- 同一データ元でNY最終完了日まで2期間の取引日・分割・重複期間の一致を確認できた米国商品のみ、dividends.unit_comparison を任意追加。期間別の1株あたり合計と件数だけを許可。旧形式も受入。前年取得失敗は当年の検証を妨げない。再投資なしと設定条件の10年・20年比較に受取台帳を任意転記できる。税引後受取実績前年比と増配率を分離。
+- 公開日程・本人予定・受取記録を別行で表示。確認済み固定資料は2026-12-20時点の過去比較と日程。自動更新する予告ではない。2026年12月〜2027年12月の国内営業日だけ入金目安を計算。追加の現地支払日は手入力可。SBI国内投信の例は受取コースで分配がある場合のみ。証券口座への反映と銀行振込は異なる。
+- 参照 [米国ETF各銘柄の履歴](https://stockanalysis.com/etf/vym/dividend/)・[HDV](https://www.ishares.com/us/products/239563/ishares-core-high-dividend-etf)・[SBI投信](https://site0.sbisec.co.jp/marble/fund/history/distribution.do?fund_sec_code=8931224C)・[VTI](https://workplace.vanguard.com/content/dam/inst/iig-transformation/insights/pdf/2026/FYEEST_122026.pdf)・[SPYD](https://www.ssga.com/library-content/products/fund-data/etfs/us/distribution/SPDR_Dividend_Distribution_Schedule.pdf)・[QQQ](https://www.wallstreethorizon.com/QQQ-dividend-calendar)・[JPX](https://www.jpx.co.jp/corporate/about-jpx/calendar/index.html)・[楽天](https://www.rakuten-sec.co.jp/web/info/info20241018-01.html)・[SBI米国](https://faq.sbisec.co.jp/answer/5edde01d50df500012206ce0/)。

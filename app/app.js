@@ -5,7 +5,11 @@ import {finite,validAmount,parseAmount,publicStamp,publicSnapshotFresh,selectPub
 import {setupShareLab} from './share-lab.mjs';
 import {setupReplay} from './replay.mjs';
 import {setupPurchase} from './purchase.mjs';
+import {setupLife} from './life.mjs';
 let shareLab=null;
+function ownBalance(){
+ return registeredTotal(current(),assetTypes.map((_,i)=>parseAmount($('asset'+i).value)),$('verified').checked&&!assetTypes.some((_,i)=>!$('asset'+i).validity.valid));
+}
 const $=id=>document.getElementById(id), yen=v=>finite(v)?Math.round(v).toLocaleString('ja-JP')+'円':'未確認', man=v=>finite(v)?v.toLocaleString('ja-JP',{maximumFractionDigits:2})+'万円':'未確認', sign=v=>finite(v)?(v>0?'+':'')+yen(v):'未確認', pct=v=>finite(v)?v.toFixed(2)+'%':'未確認';
 const set=(id,v)=>{$(id).textContent=v;}, el=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
 function line(parent,label,value){const e=el('div');e.className='line';e.append(el('span',label),el('strong',value));parent.append(e);}
@@ -39,7 +43,7 @@ function renderDc(){
 }
 function updatePlan(){
  renderDc();
- const amount=registeredTotal(current(),assetTypes.map((_,i)=>parseAmount($('asset'+i).value)),$('verified').checked&&!assetTypes.some((_,i)=>!$('asset'+i).validity.valid));
+ const amount=ownBalance();
  const invalidAsset=assetTypes.some((_,i)=>$('asset'+i).validity.badInput||($('asset'+i).value!==''&&parseAmount($('asset'+i).value)===null));
  const entered=assetTypes.filter((_,i)=>parseAmount($('asset'+i).value)!==null).length;
  set('privateTotal',amount===null?'算出保留':yen(amount));
@@ -154,6 +158,7 @@ function goalRows(box,value,label){
  const rings=el('div');rings.className='viz-rings';for(const goal of [1000000,2000000,3000000])ring(rings,value,goal,'年'+goal/10000+'万円','月 '+yen(goal/12));box.append(rings);
 }
 function renderIncome(){
+ life.render();
  shareLab?.render();
  const d=current()!==null?data?.dividends:null;
  const val=d?.status==='complete'?d.annual_jpy:d?.status==='partial'?d.covered_annual_jpy:null;
@@ -208,7 +213,15 @@ function renderIncome(){
  for(const [i,r] of income.schedules.entries()){const row=el('div');line(row,displaySymbol(r.symbol),'権利落ち・決算 '+(r.ex||'未入力')+' / 入金 '+(r.pay||'未入力'));const b=el('button','この予定を削除');b.addEventListener('click',()=>{if(confirm('この予定を削除しますか？')){income.schedules.splice(i,1);renderIncome();}});row.append(b);cal.append(row);}
  const out=$('incomeProjection');out.replaceChildren();
  const p=dividendScenario(...['simIncome','simYield','simGrowth','simReinvest'].map(numberInput));
- if(!p)out.append(el('p','開始年間配当と有効な仮定を入力してください。'));else {linePlot(out,p.map((v,i)=>({x:i,y:v,label:i+'年'})),{label:'配当再投資シミュレーション',step:1,zero:true,marks:[0,5,10,20].map(i=>({x:i,label:i+'年'}))});for(const n of [5,10,20])line(out,n+'年後の年間配当試算',yen(p[n]));}
+ if(!p)out.append(el('p','開始年間配当と有効な仮定を入力してください。'));else {linePlot(out,p.map((v,i)=>({x:i,y:v,label:i+'年'})),{label:'配当再投資シミュレーション',step:1,zero:true,marks:[0,5,10,20].map(i=>({x:i,label:i+'年'}))});for(const n of [5,10,20])line(out,n+'年後の年間配当試算',yen(p[n]));
+  const baseline=dividendScenario(numberInput('simIncome'),0,numberInput('simGrowth'),0);
+  out.append(el('h4','追加購入・再投資なしとの比較'));
+  for(const n of [10,20]){
+   line(out,n+'年後・再投資なしの年額',yen(baseline[n]));
+   line(out,n+'年後・設定条件の月平均',yen(p[n]/12));
+   line(out,n+'年後・再投資による年額差',sign(p[n]-baseline[n]));
+  }
+ }
 }
 $('addReceipt').addEventListener('click',()=>{
  try{
@@ -447,7 +460,7 @@ $('applyDcYen').addEventListener('click',()=>{
 for(const id of ['dcCost','dcFee'])$(id).addEventListener('input',renderDc);
 $('applyCapacity').addEventListener('click',()=>{const cap=investmentCapacity(parseAmount($('net').value),parseAmount($('expenses').value));if(cap!==null&&cap>=0){$('annual').value=String(cap);updatePlan();}});
 const storageKey='asset-log-pro:private:encrypted:v1';
-function resetPrivate(){purchase.reset();resetDcInputs();shareLab?.reset();income=emptyIncome();for(const id of ['receiptSymbol','receiptGross','receiptNet','scheduleSymbol','scheduleEx','schedulePay','simIncome'])$(id).value='';$('receiptDate').value=localDay();$('incomeYear').value=localDay().slice(0,4);$('receiptAccount').selectedIndex=0;$('receiptKind').selectedIndex=0;$('simYield').value='3';$('simGrowth').value='2';$('simReinvest').value='100';set('incomeStatus','');set('scheduleStatus','');for(const id of ids)$(id).value=id==='annual'?'0':id==='rate'?'5':id==='base'?'public':'';$('verified').checked=false;$('passphrase').value='';updatePlan();renderIncome();}
+function resetPrivate(){life.reset();purchase.reset();resetDcInputs();shareLab?.reset();income=emptyIncome();for(const id of ['receiptSymbol','receiptGross','receiptNet','scheduleSymbol','scheduleEx','schedulePay','simIncome'])$(id).value='';$('receiptDate').value=localDay();$('incomeYear').value=localDay().slice(0,4);$('receiptAccount').selectedIndex=0;$('receiptKind').selectedIndex=0;$('simYield').value='3';$('simGrowth').value='2';$('simReinvest').value='100';set('incomeStatus','');set('scheduleStatus','');for(const id of ids)$(id).value=id==='annual'?'0':id==='rate'?'5':id==='base'?'public':'';$('verified').checked=false;$('passphrase').value='';updatePlan();renderIncome();}
 function restorePrivate(plain){resetPrivate();for(const id of ids)$(id).value=plain.fields[id];$('verified').checked=false;income=plain.income??emptyIncome();updatePlan();renderIncome();}
 const storageControls=['save','unlock','lock','clear','exportBackup','importBackup','backupFile','passphrase'];
 let storageBusy=false;
@@ -521,6 +534,7 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catc
 for(const b of document.querySelectorAll('[data-history-days]'))b.addEventListener('click',()=>{historyDays=b.dataset.historyDays==='all'?null:Number(b.dataset.historyDays);for(const other of document.querySelectorAll('[data-history-days]'))other.setAttribute('aria-pressed',String(other===b));renderChart();});
 for(const b of document.querySelectorAll('[data-allocation-mode]'))b.addEventListener('click',()=>{allocationMode=b.dataset.allocationMode;for(const other of document.querySelectorAll('[data-allocation-mode]'))other.setAttribute('aria-pressed',String(other===b));const total=current();renderAllocation(total!==null,total,Array.isArray(data?.holdings)?data.holdings:[]);});
 for(const b of document.querySelectorAll('[data-risk-days]'))b.addEventListener('click',()=>{riskDays=b.dataset.riskDays==='all'?null:Number(b.dataset.riskDays);for(const other of document.querySelectorAll('[data-risk-days]'))other.setAttribute('aria-pressed',String(other===b));renderRiskHistory();});
+const life=setupLife(()=>({snapshot:current()===null?null:data,income,year:$('incomeYear').value}),ownBalance);
 const purchase=setupPurchase(()=>current()===null?null:data);
 const balanceReplay=setupReplay(()=>current()===null?null:data);
 shareLab=setupShareLab({snapshot:()=>current()===null?null:data,receipts:()=>income.receipts});

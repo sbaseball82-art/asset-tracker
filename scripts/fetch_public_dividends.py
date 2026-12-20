@@ -38,6 +38,35 @@ def completed_sessions(schedule, stamp):
     return [idx.date() for idx,row in schedule.iterrows() if row["market_close"].to_pydatetime()<=stamp]
 
 
+def unit_pair(events, end):
+    """Use the last closed NY session, not the later Japanese report date."""
+    start=year_start(end)
+    previous_start=year_start(start-timedelta(days=1))
+    if not events or any(not previous_start<=iso(e["ex_date"])<=end for e in events):
+        return None
+    a=[e["amount"] for e in events if iso(e["ex_date"])<start]
+    b=[e["amount"] for e in events if iso(e["ex_date"])>=start]
+    if not a or not b:
+        return None
+    return dict(end=end.isoformat(),previous=sum(a),current=sum(b),
+                previous_count=len(a),current_count=len(b))
+
+
+def unit_history(ticker, sessions, current, start):
+    """Optional independent two-year series with exact session coverage."""
+    if not sessions:
+        return None
+    frame = ticker.history(start=sessions[0].isoformat(),
+                           end=(sessions[-1]+timedelta(days=1)).isoformat(),
+                           auto_adjust=False, actions=True, raise_errors=True)
+    dates = [i.tz_convert(ZoneInfo("America/New_York")).date() for i in frame.index]
+    events = checked_events(dates, *([float(v) for v in frame[k]]
+                            for k in ("Close","Dividends","Stock Splits")), sessions)
+    if not events or [e for e in events if iso(e["ex_date"])>=start]!=current:
+        return None
+    return unit_pair(events, sessions[-1])
+
+
 def collect(portfolio):
     import yfinance as yf
     import pandas_market_calendars as mcal
@@ -50,6 +79,12 @@ def collect(portfolio):
     expected=completed_sessions(mcal.get_calendar("NYSE").schedule(start_date=start.isoformat(),end_date=end.isoformat()),stamp)
     if not expected:
         raise ValueError("market calendar unavailable")
+    previous_end=year_start(expected[-1])-timedelta(days=1)
+    try:
+        previous=completed_sessions(mcal.get_calendar("NYSE").schedule(
+            start_date=year_start(previous_end).isoformat(), end_date=expected[-1].isoformat()),stamp)
+    except Exception:
+        previous=[]
     for kind in ("stocks","etf"):
         for symbol,row in (portfolio.get(kind) or {}).items():
             if symbol not in USD_LISTED_PRODUCTS or row.get("currency","USD")!="USD":
@@ -57,7 +92,8 @@ def collect(portfolio):
             try:
                 if row.get("stale") is not False or row.get("missing") or row.get("corporate_action_review") or iso(row.get("curr_date"))!=expected[-1]:
                     continue
-                frame=yf.Ticker(symbol).history(start=start.isoformat(),
+                ticker=yf.Ticker(symbol)
+                frame=ticker.history(start=start.isoformat(),
                     end=(expected[-1]+timedelta(days=1)).isoformat(),auto_adjust=False,actions=True,raise_errors=True)
                 if frame.empty or not {"Close","Dividends","Stock Splits"}<=set(frame.columns):
                     continue
@@ -72,6 +108,12 @@ def collect(portfolio):
                     "unit_size":1,"period_start":start.isoformat(),"period_end":end.isoformat(),
                     "source":"Yahoo Finance via yfinance historical dividends","events":events,
                     "last_session":expected[-1].isoformat(),"session_count":len(expected),"calendar":"NYSE"}
+                try:
+                    prior=unit_history(ticker,previous,events,start)
+                    if prior is not None:
+                        result["instruments"][symbol]["unit_pair"]=prior
+                except Exception:
+                    print(f"前年同期は未確認: {symbol}",file=sys.stderr)
             except Exception:
                 # No zero fallback and no raw response/credential logs.
                 print(f"未取得: {symbol}",file=sys.stderr)
