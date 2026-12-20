@@ -1,12 +1,14 @@
 # source ヘルスチェック 2026-51
 
-実行: 2026-12-14 03:33 UTC
-結果: **1/18 source が成功**
+実行: 2026-12-20 17:04 UTC
+結果: **1/20 source が成功**
 
 ## ⚠ priority 1 が失敗しているファンド
 
 下位のsourceで拾えていても、いずれ全滅するので直しておくもの。
 
+- **VT 全世界株式ETF** … `manual` (p99): 0件（取得できないかパースできませんでした）
+- **SPYD 米国高配当ETF** … `manual` (p99): 0件（取得できないかパースできませんでした）
 - **VTI 全米株式ETF** … `vanguard_api` (p1): 0件（取得できないかパースできませんでした）
   - **要対応**: 12週連続で失敗しています
 - **VYM 米国高配当ETF** … `vanguard_api` (p1): 0件（取得できないかパースできませんでした）
@@ -26,26 +28,36 @@
 
 | ファンド | source | 優先 | 種別 | 結果 | 件数 | 前週差 | 応答 |
 |---|---|---:|---|---|---:|---:|---:|
-| VTI 全米株式ETF | `vanguard_api` | 1 | json | NG | — | — | 9448ms |
-| VTI 全米株式ETF | `vanguard_api_alt` | 2 | json | NG | — | — | 9557ms |
+| VT 全世界株式ETF | `manual` | 99 | local_csv | NG | — | — | 0ms |
+| SPYD 米国高配当ETF | `manual` | 99 | local_csv | NG | — | — | 0ms |
+| VTI 全米株式ETF | `vanguard_api` | 1 | json | NG | — | — | 9305ms |
+| VTI 全米株式ETF | `vanguard_api_alt` | 2 | json | NG | — | — | 9276ms |
 | VTI 全米株式ETF | `manual` | 99 | local_csv | NG | — | — | 0ms |
-| VYM 米国高配当ETF | `vanguard_api` | 1 | json | NG | — | — | 9447ms |
+| VYM 米国高配当ETF | `vanguard_api` | 1 | json | NG | — | — | 9319ms |
 | VYM 米国高配当ETF | `manual` | 99 | local_csv | NG | — | — | 0ms |
-| HDV 米国高配当ETF | `ishares_csv` | 1 | csv | NG | — | — | 729ms |
+| HDV 米国高配当ETF | `ishares_csv` | 1 | csv | NG | — | — | 785ms |
 | HDV 米国高配当ETF | `manual` | 99 | local_csv | NG | — | — | 0ms |
-| QQQ ナスダック100ETF | `invesco_csv` | 1 | csv | NG | — | — | 1110ms |
+| QQQ ナスダック100ETF | `invesco_csv` | 1 | csv | NG | — | — | 1140ms |
 | QQQ ナスダック100ETF | `manual` | 99 | local_csv | NG | — | — | 0ms |
-| SBI・V・S&P500 | `vanguard_api_voo` | 1 | json | NG | — | — | 9347ms |
+| SBI・V・S&P500 | `vanguard_api_voo` | 1 | json | NG | — | — | 9406ms |
 | SBI・V・S&P500 | `manual` | 99 | local_csv | NG | — | — | 0ms |
-| SBI S 米国高配当(年4回) | `schwab_csv` | 1 | csv | NG | — | — | 10724ms |
-| SBI S 米国高配当(年4回) | `schwab_fund_page` | 2 | csv | NG | — | — | 10901ms |
+| SBI S 米国高配当(年4回) | `schwab_csv` | 1 | csv | NG | — | — | 9574ms |
+| SBI S 米国高配当(年4回) | `schwab_fund_page` | 2 | csv | NG | — | — | 9554ms |
 | SBI S 米国高配当(年4回) | `manual` | 99 | local_csv | NG | — | — | 0ms |
-| iFreeNEXT FANG+ | `ice_index_page` | 1 | json | NG | — | — | 9235ms |
-| iFreeNEXT FANG+ | `fngs_etn` | 2 | csv | NG | — | — | 10971ms |
+| iFreeNEXT FANG+ | `ice_index_page` | 1 | json | NG | — | — | 9343ms |
+| iFreeNEXT FANG+ | `fngs_etn` | 2 | csv | NG | — | — | 10492ms |
 | iFreeNEXT FANG+ | `manual` | 3 | local_csv | NG | — | — | 0ms |
 | iFreeNEXT FANG+ | `declared_equal_weight` | 90 | equal_weight | OK | 10 | 0 | 0ms |
 
 ## 失敗の詳細
+
+### VT 全世界株式ETF / `manual` (p99)
+- URL: `data/manual/VT.csv`
+- エラー: 0件（取得できないかパースできませんでした）
+
+### SPYD 米国高配当ETF / `manual` (p99)
+- URL: `data/manual/SPYD.csv`
+- エラー: 0件（取得できないかパースできませんでした）
 
 ### VTI 全米株式ETF / `vanguard_api` (p1)
 - URL: `https://investor.vanguard.com/investment-products/etfs/profile/api/VTI/portfolio-holding/stock`

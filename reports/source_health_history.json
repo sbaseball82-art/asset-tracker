@@ -1256,19 +1256,31 @@
   },
   {
    "week": "2026-51",
-   "date": "2026-12-14",
+   "date": "2026-12-20",
    "sources": {
+    "VT/manual": {
+     "ok": false,
+     "count": 0,
+     "priority": 99,
+     "elapsed_ms": 0
+    },
+    "SPYD/manual": {
+     "ok": false,
+     "count": 0,
+     "priority": 99,
+     "elapsed_ms": 0
+    },
     "VTI/vanguard_api": {
      "ok": false,
      "count": 0,
      "priority": 1,
-     "elapsed_ms": 9448
+     "elapsed_ms": 9305
     },
     "VTI/vanguard_api_alt": {
      "ok": false,
      "count": 0,
      "priority": 2,
-     "elapsed_ms": 9557
+     "elapsed_ms": 9276
     },
     "VTI/manual": {
      "ok": false,
@@ -1280,7 +1292,7 @@
      "ok": false,
      "count": 0,
      "priority": 1,
-     "elapsed_ms": 9447
+     "elapsed_ms": 9319
     },
     "VYM/manual": {
      "ok": false,
@@ -1292,7 +1304,7 @@
      "ok": false,
      "count": 0,
      "priority": 1,
-     "elapsed_ms": 729
+     "elapsed_ms": 785
     },
     "HDV/manual": {
      "ok": false,
@@ -1304,7 +1316,7 @@
      "ok": false,
      "count": 0,
      "priority": 1,
-     "elapsed_ms": 1110
+     "elapsed_ms": 1140
     },
     "QQQ/manual": {
      "ok": false,
@@ -1316,7 +1328,7 @@
      "ok": false,
      "count": 0,
      "priority": 1,
-     "elapsed_ms": 9347
+     "elapsed_ms": 9406
     },
     "89311199/manual": {
      "ok": false,
@@ -1328,13 +1340,13 @@
      "ok": false,
      "count": 0,
      "priority": 1,
-     "elapsed_ms": 10724
+     "elapsed_ms": 9574
     },
     "8931224C/schwab_fund_page": {
      "ok": false,
      "count": 0,
      "priority": 2,
-     "elapsed_ms": 10901
+     "elapsed_ms": 9554
     },
     "8931224C/manual": {
      "ok": false,
@@ -1346,13 +1358,13 @@
      "ok": false,
      "count": 0,
      "priority": 1,
-     "elapsed_ms": 9235
+     "elapsed_ms": 9343
     },
     "04311181/fngs_etn": {
      "ok": false,
      "count": 0,
      "priority": 2,
-     "elapsed_ms": 10971
+     "elapsed_ms": 10492
     },
     "04311181/manual": {
      "ok": false,
