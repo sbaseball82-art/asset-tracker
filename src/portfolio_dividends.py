@@ -55,6 +55,7 @@ def analyze_dividends(portfolio, feed=None):
     fx_date = iso(fx.get("curr_date"))
     fx_ok=(fx.get("stale") is False and number(fx.get("rate")) and fx["rate"]>0
            and fx_date is not None and 0 <= (as_of-fx_date).days <= 4)
+    comparisons=[]
     covered_value=0
     monthly={}
     month=start.replace(day=1)
@@ -110,6 +111,15 @@ def analyze_dividends(portfolio, feed=None):
                             "annual_jpy":round(annual),"event_count":len(amounts),
                             "latest_ex_date":max(seen).isoformat() if seen else None,
                             "yield_pct":round(annual/h["curr_jpy"]*100,2) if h["curr_jpy"]>0 else None})
+                        pair=item.get("unit_pair")
+                        if (expected_currency=="USD" and isinstance(pair,dict) and amounts
+                                and item.get("source")=="Yahoo Finance via yfinance historical dividends"
+                                and all(number(pair.get(k)) and pair[k]>0 for k in ("previous","current"))
+                                and all(type(pair.get(k)) is int and 0<pair[k]<=366 for k in ("previous_count","current_count"))
+                                and item.get("last_session")==pair.get("end")
+                                and iso(pair.get("end")) and 0<=(end-iso(pair["end"])).days<=4):
+                            comparisons.append({"symbol":symbol,**{k:pair[k] for k in
+                                ("previous","current","previous_count","current_count","end")}})
                         cumulative=0.0
                         previous=0
                         for dt,value,pay in sorted(amounts):
@@ -124,6 +134,11 @@ def analyze_dividends(portfolio, feed=None):
                         covered_value+=h["curr_jpy"]
         if reason:
             result["excluded"].append({"symbol":symbol,"reason":reason})
+    if comparisons and len({r["end"] for r in comparisons})==1:
+        cutoff=iso(comparisons[0]["end"])
+        for r in comparisons:
+            del r["end"]
+        result["unit_comparison"]={"start":year_start(cutoff).isoformat(),"end":cutoff.isoformat(),"rows":comparisons}
     # Only accept known issuer schedule entries; never invent a payment date.
     held={symbol for _,symbol,_ in holdings}
     for event in (feed or {}).get("schedule",[]):

@@ -112,7 +112,7 @@ def validate(d, now, previous=None, holdings_feed=None):
     require(a["status"] in ("complete","partial","unavailable") and type(a["covered_count"]) is int and type(a["holding_count"]) is int and a["holding_count"]==len(held) and 0<=a["covered_count"]<=len(held),"invalid attribution coverage")
     require(a["coverage_pct"] is None or (nonnegative(a["coverage_pct"]) and a["coverage_pct"]<=100),"invalid attribution percentage")
     div=d["dividends"]
-    shape(div,"status as_of period_start covered_count holding_count coverage_pct covered_annual_jpy annual_jpy rows excluded monthly calendar")
+    shape(div,"status as_of period_start covered_count holding_count coverage_pct covered_annual_jpy annual_jpy rows excluded monthly calendar" + (" unit_comparison" if isinstance(div,dict) and "unit_comparison" in div else ""))
     rows(div["rows"],"symbol category currency annual_jpy event_count latest_ex_date yield_pct")
     rows(div["excluded"],"symbol reason")
     rows(div["monthly"],"month covered_jpy")
@@ -124,6 +124,22 @@ def validate(d, now, previous=None, holdings_feed=None):
         sym=r["symbol"]
         require(sym in held and sym not in covered and nonnegative(r["annual_jpy"]),"invalid dividend row")
         covered.add(sym)
+    if "unit_comparison" in div:
+        from src.portfolio_dividends import year_start
+        comparison=div["unit_comparison"]
+        shape(comparison,"start end rows")
+        require(0<=(day(div["as_of"])-day(comparison["end"])).days<=4 and
+                day(comparison["start"])==year_start(day(comparison["end"])),"incorrect growth period")
+        rows(comparison["rows"],"symbol previous current previous_count current_count")
+        seen=set()
+        for item in comparison["rows"]:
+            sym=item["symbol"]
+            require(sym in covered and sym not in seen and held[sym]["category"] in ("stocks","etf")
+                    and all(type(item[k]) is int and 0<item[k]<=366 for k in ("previous_count","current_count"))
+                    and all(number(item[k]) and item[k]>0 for k in ("previous","current")),
+                    "invalid distribution comparison")
+            seen.add(sym)
+        require(bool(seen),"empty growth series")
     require(div["coverage_pct"] is None or (nonnegative(div["coverage_pct"]) and div["coverage_pct"]<=100),"invalid dividend percentage")
     if covered:
         require(div["status"]==("complete" if len(covered)==len(held) else "partial"),"inconsistent dividend status")

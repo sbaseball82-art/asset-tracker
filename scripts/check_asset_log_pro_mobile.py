@@ -226,6 +226,32 @@ def run(browser_type, name, device, url, out, source, full=False):
     expect(page.locator("#brief")).to_contain_text("30,000,000円")
     expect(page.locator("#brief")).to_contain_text("概算拠出調整後")
     expect(page.locator("#brief")).to_contain_text("上位商品区分の集中度")
+    check_page(page,"analysis")
+    page.locator("#lifeMonth").evaluate("(el)=>{el.value='2026-12';el.dispatchEvent(new Event('input'))}")
+    expect(page.locator("#lifeDates")).to_contain_text("SBI 入金目安")
+    page.locator("#lifeBroker").select_option("rakuten")
+    expect(page.locator("#lifeDates")).to_contain_text("楽天 反映目安")
+    page.locator("#lifeNext").tap()
+    expect(page.locator("#lifeDates")).to_contain_text("QQQ")
+    page.locator("#incomeCard summary").filter(has_text="増配率と受取額").tap()
+    expect(page.locator("#lifeGrowth")).to_contain_text("+7.55%")
+    page.locator("#lifeGrowth").screenshot(path=str(out / f"{name}-growth.png"))
+    page.locator("#incomeCard summary").filter(has_text="増配率と受取額").tap()
+    check_page(page,"plan")
+    for key,val in dict(self=1234,partner=456,cash=45,locked=60,value=3000,
+                        balance=1200,age=41,ownPay=51,partnerPay=21,cost=19,
+                        work=24,laterPay=24).items():
+        page.locator("#life-"+key).fill(str(val))
+    expect(page.locator("#familyPlan")).to_contain_text("34,900,000円")
+    expect(page.locator("#familyPlan")).to_contain_text("3億円に初到達")
+    page.locator("#familyPlan input[type=checkbox]").check()
+    assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1")
+    page.locator("#familyPlan").screenshot(path=str(out / f"{name}-family.png"))
+    check_page(page,"settings")
+    page.locator("#lock").tap()
+    expect(page.locator("#life-partner")).to_have_value("")
+    expect(page.locator("#familyPlan")).not_to_contain_text("34,900,000円")
+    check_page(page,"home")
     page.locator("#openShareLab").tap()
     expect(page.locator("#shareLab")).to_be_visible()
     page.locator("#labWage").fill("2000")
@@ -289,7 +315,17 @@ def run(browser_type, name, device, url, out, source, full=False):
     page.screenshot(path=str(out / f"{name}-holdings.png"))
     for tab in ["home", "analysis", "plan", "studio", "settings"]:
         check_page(page, tab)
-        page.screenshot(path=str(out / f"{name}-{tab}.png"), full_page=True)
+        # WebKit caps bitmaps at 32767 device pixels. Keep the full page and
+        # original emulated screen density, exporting only the image at CSS scale.
+        size = page.evaluate("({w:document.documentElement.scrollWidth,h:document.documentElement.scrollHeight,d:devicePixelRatio})")
+        tile = int(30000 / size["d"])
+        if size["h"] <= tile:
+            page.screenshot(path=str(out / f"{name}-{tab}.png"), full_page=True)
+        else:
+            for y in range(0, size["h"], tile):
+                suffix = f"-{y}" if y else ""
+                page.screenshot(path=str(out / f"{name}-{tab}{suffix}.png"), full_page=True, scale="css",
+                                clip=dict(x=0, y=y, width=size["w"], height=min(tile, size["h"]-y)))
     if full:
         check_page(page,"home")
         expect(page.locator("#dcHomeBalance")).to_have_text("未登録・要確認")
@@ -348,6 +384,9 @@ def run(browser_type, name, device, url, out, source, full=False):
         page.locator("#schedulePay").fill("2027-01-15")
         page.locator("#addSchedule").tap()
         expect(page.locator("#privateCalendar")).to_contain_text("2027-01-15")
+        page.locator("#useLedger").tap()
+        expect(page.locator("#simIncome")).to_have_value("900")
+        expect(page.locator("#incomeProjection")).to_contain_text("20年後・再投資なし")
         page.locator("#simIncome").fill("100000")
         expect(page.locator("#incomeProjection")).to_contain_text("127,628円")
         expect(page.locator("#incomeProjection .viz-svg")).to_be_visible()
