@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-12-19T09:58:37.975147+09:00",
-  "date": "2026-12-19",
-  "price_data_updated_at": "2026-12-19T09:58:21.903007+09:00",
+  "updated_at": "2026-12-20T09:18:24.014816+09:00",
+  "date": "2026-12-20",
+  "price_data_updated_at": "2026-12-20T09:18:08.521491+09:00",
   "usdjpy": 161.496,
   "fx": {
     "rate": 161.496,
@@ -16,21 +16,21 @@
   "complete": true,
   "status": "ok",
   "warnings": [],
-  "day_change_jpy": 1541152,
-  "day_change_pct": 4.11,
+  "day_change_jpy": 0,
+  "day_change_pct": 0.0,
   "comparisons": {
     "day": {
-      "base_date": "2026-12-18",
-      "base_jpy": 37496711,
-      "change_jpy": 1541152,
-      "change_pct": 4.11,
-      "gross_change_jpy": 1541152,
+      "base_date": "2026-12-19",
+      "base_jpy": 39037863,
+      "change_jpy": 0,
+      "change_pct": 0.0,
+      "gross_change_jpy": 0,
       "cash_flow_jpy": 0,
       "method": "quantity_change_at_current_price_estimate",
       "note": "数量差を当日価格で評価した概算。実際の入出金・配当・税手数料は未反映"
     },
     "week": {
-      "base_date": "2026-12-12",
+      "base_date": "2026-12-13",
       "base_jpy": 35532460,
       "change_jpy": 1205492,
       "change_pct": 3.39,
@@ -40,11 +40,11 @@
       "note": "数量差を当日価格で評価した概算。実際の入出金・配当・税手数料は未反映"
     },
     "month": {
-      "base_date": "2026-11-19",
-      "base_jpy": 35385602,
-      "change_jpy": 1253870,
-      "change_pct": 3.54,
-      "gross_change_jpy": 3652261,
+      "base_date": "2026-11-20",
+      "base_jpy": 34881418,
+      "change_jpy": 1758054,
+      "change_pct": 5.04,
+      "gross_change_jpy": 4156445,
       "cash_flow_jpy": 2398391,
       "method": "quantity_change_at_current_price_estimate",
       "note": "数量差を当日価格で評価した概算。実際の入出金・配当・税手数料は未反映"
@@ -3608,6 +3608,15 @@
       "complete": true,
       "stale": false,
       "cash_flow_method": "quantity_change_at_current_price_estimate"
+    },
+    {
+      "date": "2026-12-20",
+      "total_jpy": 39037863,
+      "usdjpy": 161.496,
+      "cash_flow_jpy": 0,
+      "complete": true,
+      "stale": false,
+      "cash_flow_method": "quantity_change_at_current_price_estimate"
     }
   ],
   "legacy_history": [
@@ -4785,6 +4794,14 @@
     },
     {
       "date": "2026-12-19",
+      "total_jpy": 36524139,
+      "usdjpy": 161.496,
+      "cash_flow_jpy": 0,
+      "complete": true,
+      "stale": false
+    },
+    {
+      "date": "2026-12-20",
       "total_jpy": 36524139,
       "usdjpy": 161.496,
       "cash_flow_jpy": 0,
