@@ -159,6 +159,12 @@ events:
   announce_jst: 2027-01-19 05:05
   session: 引け後
   note: Finnhub自動追記・時刻は概算
+- date: '2027-01-21'
+  ticker: NFLX
+  type: earnings
+  announce_jst: 2027-01-22 05:05
+  session: 引け後
+  note: Finnhub自動追記・時刻は概算
 - date: '2027-01-26'
   ticker: META
   type: earnings
