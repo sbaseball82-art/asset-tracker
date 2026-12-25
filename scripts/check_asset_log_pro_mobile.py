@@ -209,6 +209,50 @@ def check_replay(page, source, out, name, full):
     expect(page.locator("#replayCopy")).to_be_disabled()
 
 
+def prepare_share_mask_reset(page):
+    check_page(page, "studio")
+    page.locator("#labShare").select_option("stress")
+    page.locator("#labMask").uncheck()
+    page.locator("#labWage").fill("2000")
+    # Capture actual canvas text while preserving native drawing and PNG generation.
+    page.evaluate("""() => {
+        if (!window.__labDrawText) {
+            window.__labDrawText = [];
+            const original = CanvasRenderingContext2D.prototype.fillText;
+            CanvasRenderingContext2D.prototype.fillText = function(text, ...args) {
+                if (this.canvas.width === 1200 && this.canvas.height === 900)
+                    window.__labDrawText.push(String(text));
+                return original.call(this, text, ...args);
+            };
+        }
+        window.__labDrawText.length = 0;
+    }""")
+    with page.expect_download(timeout=15000) as event:
+        page.locator("#labSave").tap()
+    assert event.value.path().read_bytes().startswith(b"\\x89PNG\\r\\n\\x1a\\n")
+    assert "21,000,000円" in page.evaluate("window.__labDrawText")
+    expect(page.locator("#labShareStatus")).to_contain_text("PNG保存を開始")
+    check_page(page, "settings")
+
+
+def verify_share_mask_reset(page):
+    expect(page.locator("#labMask")).to_be_checked()
+    expect(page.locator("#labWage")).to_have_value("")
+    expect(page.locator("#labSpend")).to_have_value("")
+    expect(page.locator("#labFlows")).to_have_value("")
+    expect(page.locator("#labLevels")).to_have_value("")
+    expect(page.locator("#labShareStatus")).to_have_text("")
+    check_page(page, "studio")
+    page.evaluate("window.__labDrawText.length = 0")
+    with page.expect_download(timeout=15000) as event:
+        page.locator("#labSave").tap()
+    assert event.value.path().read_bytes().startswith(b"\\x89PNG\\r\\n\\x1a\\n")
+    drawn = page.evaluate("window.__labDrawText")
+    assert drawn.count("金額非表示") == 2, drawn
+    assert not any("円" in text and any(c.isdigit() for c in text) for text in drawn), drawn
+    check_page(page, "settings")
+
+
 def run(browser_type, name, device, url, out, source, full=False):
     browser = browser_type.launch()
     context = browser.new_context(**device)
@@ -503,8 +547,9 @@ def run(browser_type, name, device, url, out, source, full=False):
         expect(page.locator("#dcHomeBalance")).to_have_text("1,234,567円")
         expect(page.locator("#dcHomeMetrics")).to_contain_text("+34,567円")
         expect(page.locator("#dcHomeMetrics")).to_contain_text("1,235円")
-        check_page(page,"settings")
+        prepare_share_mask_reset(page)
         page.locator("#lock").tap()
+        verify_share_mask_reset(page)
         check_page(page,"home")
         expect(page.locator("#dcHomeBalance")).to_have_text("未登録・要確認")
         expect(page.locator("#dcHomeMetrics")).not_to_contain_text("34,567円")
@@ -515,9 +560,11 @@ def run(browser_type, name, device, url, out, source, full=False):
         page.locator("#passphrase").fill("incorrect-passphrase-123")
         page.locator("#unlock").tap()
         expect(page.locator("#storageStatus")).to_contain_text("失敗")
+        prepare_share_mask_reset(page)
         page.locator("#passphrase").fill(PASS)
         page.locator("#unlock").tap()
         expect(page.locator("#storageStatus")).to_have_text("復元しました。")
+        verify_share_mask_reset(page)
         check_page(page, "plan")
         expect(page.locator("#gross")).to_have_value("2345.67")
         expect(page.locator("#annual")).to_have_value("600")
@@ -532,8 +579,10 @@ def run(browser_type, name, device, url, out, source, full=False):
         page.locator("#passphrase").fill(PASS)
         page.locator("#unlock").tap()
         expect(page.locator("#storageStatus")).to_have_text("復元しました。")
+        prepare_share_mask_reset(page)
         page.locator("#clear").tap()
         expect(page.locator("#storageStatus")).to_have_text("消去しました。")
+        verify_share_mask_reset(page)
         assert page.evaluate("(key)=>localStorage.getItem(key)", KEY) is None
         # Restore after local storage deletion, with wrong password and corrupted file first.
         def choose_backup(content):
