@@ -1,13 +1,13 @@
 {
  "date": "2026-12-23",
- "generated_at": "2026-12-24T00:54:29",
+ "generated_at": "2026-12-25T01:30:01",
  "max_cards": 2,
  "adopted": [
   {
    "ticker": "^GSPC",
    "name": "S&P500",
    "theme": "指数",
-   "headline": "静かな1日 S&P500 +0.82%",
+   "headline": "静かな1日 S&P500 +0.71%",
    "conclusion": "深掘りの基準に届いた銘柄はなし",
    "score": null,
    "score_parts": null,
@@ -19,31 +19,31 @@
    "numbers": [
     {
      "label": "S&P500",
-     "value": "+0.82%",
-     "sub": "7,378",
+     "value": "+0.71%",
+     "sub": "7,431",
      "source": "yfinance終値",
-     "asof": "2026-12-23"
+     "asof": "2026-12-24"
     },
     {
      "label": "ナスダック",
-     "value": "+1.14%",
-     "sub": "25,029",
+     "value": "+0.63%",
+     "sub": "25,187",
      "source": "yfinance終値",
-     "asof": "2026-12-23"
+     "asof": "2026-12-24"
     },
     {
      "label": "ドル円",
-     "value": "+0.12%",
-     "sub": "161.80円",
+     "value": "+0.07%",
+     "sub": "161.92円",
      "source": "yfinance終値",
-     "asof": "2026-12-23"
+     "asof": "2026-12-24"
     },
     {
      "label": "米10年金利",
-     "value": "+2bp",
+     "value": "+0bp",
      "sub": "5.03%",
      "source": "yfinance終値",
-     "asof": "2026-12-23"
+     "asof": "2026-12-24"
     }
    ],
    "files": [
