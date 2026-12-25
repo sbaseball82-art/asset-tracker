@@ -229,7 +229,7 @@ def prepare_share_mask_reset(page):
     }""")
     with page.expect_download(timeout=15000) as event:
         page.locator("#labSave").tap()
-    assert event.value.path().read_bytes().startswith(b"\\x89PNG\\r\\n\\x1a\\n")
+    assert event.value.path().read_bytes().startswith(bytes.fromhex("89504e470d0a1a0a"))
     assert "21,000,000円" in page.evaluate("window.__labDrawText")
     expect(page.locator("#labShareStatus")).to_contain_text("PNG保存を開始")
     check_page(page, "settings")
@@ -246,7 +246,7 @@ def verify_share_mask_reset(page):
     page.evaluate("window.__labDrawText.length = 0")
     with page.expect_download(timeout=15000) as event:
         page.locator("#labSave").tap()
-    assert event.value.path().read_bytes().startswith(b"\\x89PNG\\r\\n\\x1a\\n")
+    assert event.value.path().read_bytes().startswith(bytes.fromhex("89504e470d0a1a0a"))
     drawn = page.evaluate("window.__labDrawText")
     assert drawn.count("金額非表示") == 2, drawn
     assert not any("円" in text and any(c.isdigit() for c in text) for text in drawn), drawn
