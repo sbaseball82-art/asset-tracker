@@ -109,6 +109,7 @@ export function setupShareLab({snapshot,receipts}){
   catch{$('labShareStatus').textContent='画像を作成できませんでした。';}render();
  });
  function reset(){
+  $('labMask').checked=true;
   for(const id of privateInputs){const e=$(id);if(e.type==='checkbox')e.checked=false;else e.value=id==='labIncomeYear'?localYear():id==='labRate'?'5':id==='labYears'?'20':'';}
   $('labShareStatus').textContent='';
  }
