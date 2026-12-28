@@ -1,18 +1,18 @@
 generated_at: 2026-12-28 21:49 JST
 source: data.json（毎朝の自動取得結果）
-total_jpy: 39882266
+total_jpy: 39902205
 usdjpy: 162.245
 funds:
 - id: VTI
   name: VTI 全米株式ETF
   kind: etf
   value_jpy: 11538929
-  share_pct: 28.93
+  share_pct: 28.92
 - id: VYM
   name: VYM 米国高配当ETF
   kind: etf
   value_jpy: 8187184
-  share_pct: 20.53
+  share_pct: 20.52
 - id: '89311265'
   name: SBI NASDAQ100
   kind: fund
@@ -31,13 +31,13 @@ funds:
 - id: 8931224C
   name: SBI S 米国高配当(年4回)
   kind: fund
-  value_jpy: 2649302
-  share_pct: 6.64
+  value_jpy: 2669241
+  share_pct: 6.69
 - id: HDV
   name: HDV 米国高配当ETF
   kind: etf
   value_jpy: 2439857
-  share_pct: 6.12
+  share_pct: 6.11
 - id: QQQ
   name: QQQ ナスダック100ETF
   kind: etf
