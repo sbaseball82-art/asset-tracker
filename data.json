@@ -1,48 +1,48 @@
 {
-  "updated_at": "2026-12-30T11:20:42.745884+09:00",
-  "date": "2026-12-30",
-  "usdjpy": 162.713,
+  "updated_at": "2026-12-31T11:03:23.381368+09:00",
+  "date": "2026-12-31",
+  "usdjpy": 162.335,
   "fx": {
-    "rate": 162.713,
-    "prev_rate": 162.583,
-    "curr_date": "2026-12-30",
-    "prev_date": "2026-12-29",
+    "rate": 162.335,
+    "prev_rate": 162.736,
+    "curr_date": "2026-12-31",
+    "prev_date": "2026-12-30",
     "source": "Yahoo Finance USDJPY=X",
     "stale": false
   },
   "complete": true,
   "status": "ok",
   "warnings": [],
-  "total_jpy": 39989938,
-  "day_change_jpy": 48009,
-  "day_change_pct": 0.12,
+  "total_jpy": 39808352,
+  "day_change_jpy": -181586,
+  "day_change_pct": -0.45,
   "comparisons": {
     "day": {
-      "base_date": "2026-12-29",
-      "base_jpy": 39941929,
-      "change_jpy": 48009,
-      "change_pct": 0.12,
-      "gross_change_jpy": 48009,
+      "base_date": "2026-12-30",
+      "base_jpy": 39989938,
+      "change_jpy": -181586,
+      "change_pct": -0.45,
+      "gross_change_jpy": -181586,
       "cash_flow_jpy": 0,
       "method": "quantity_change_at_current_price_estimate",
       "note": "数量差を当日価格で評価した概算。実際の入出金・配当・税手数料は未反映"
     },
     "week": {
-      "base_date": "2026-12-23",
-      "base_jpy": 39353763,
-      "change_jpy": 616236,
-      "change_pct": 1.57,
-      "gross_change_jpy": 636175,
+      "base_date": "2026-12-24",
+      "base_jpy": 39166755,
+      "change_jpy": 621658,
+      "change_pct": 1.59,
+      "gross_change_jpy": 641597,
       "cash_flow_jpy": 19939,
       "method": "quantity_change_at_current_price_estimate",
       "note": "数量差を当日価格で評価した概算。実際の入出金・配当・税手数料は未反映"
     },
     "month": {
-      "base_date": "2026-11-30",
-      "base_jpy": 33445734,
-      "change_jpy": 1725874,
-      "change_pct": 5.16,
-      "gross_change_jpy": 6544204,
+      "base_date": "2026-12-01",
+      "base_jpy": 33743035,
+      "change_jpy": 1246987,
+      "change_pct": 3.7,
+      "gross_change_jpy": 6065317,
       "cash_flow_jpy": 4818330,
       "method": "quantity_change_at_current_price_estimate",
       "note": "数量差を当日価格で評価した概算。実際の入出金・配当・税手数料は未反映"
@@ -54,15 +54,15 @@
       "name": "VYM 米国高配当ETF",
       "type": "ETF",
       "shares": 313,
-      "prev_price": 161.22,
-      "curr_price": 161.5,
-      "change_pct": 0.17,
-      "prev_jpy": 8204241,
-      "curr_jpy": 8225061,
-      "usdjpy": 162.713,
+      "prev_price": 161.5,
+      "curr_price": 161.46,
+      "change_pct": -0.02,
+      "prev_jpy": 8226223,
+      "curr_jpy": 8203921,
+      "usdjpy": 162.335,
       "source": "Yahoo Finance close",
-      "curr_date": "2026-12-28",
-      "prev_date": "2026-12-24",
+      "curr_date": "2026-12-29",
+      "prev_date": "2026-12-28",
       "stale": false,
       "corporate_action_review": false,
       "split_events": [],
@@ -73,15 +73,15 @@
       "name": "VTI 全米株式ETF",
       "type": "ETF",
       "shares": 195,
-      "prev_price": 364.72,
-      "curr_price": 363.99,
-      "change_pct": -0.2,
-      "prev_jpy": 11562968,
-      "curr_jpy": 11549051,
-      "usdjpy": 162.713,
+      "prev_price": 363.99,
+      "curr_price": 362.76,
+      "change_pct": -0.34,
+      "prev_jpy": 11550684,
+      "curr_jpy": 11483286,
+      "usdjpy": 162.335,
       "source": "Yahoo Finance close",
-      "curr_date": "2026-12-28",
-      "prev_date": "2026-12-24",
+      "curr_date": "2026-12-29",
+      "prev_date": "2026-12-28",
       "stale": false,
       "corporate_action_review": false,
       "split_events": [],
@@ -92,15 +92,15 @@
       "name": "HDV 米国高配当ETF",
       "type": "ETF",
       "shares": 495,
-      "prev_price": 30.38,
-      "curr_price": 30.47,
-      "change_pct": 0.3,
-      "prev_jpy": 2444939,
-      "curr_jpy": 2454143,
-      "usdjpy": 162.713,
+      "prev_price": 30.47,
+      "curr_price": 30.58,
+      "change_pct": 0.36,
+      "prev_jpy": 2454490,
+      "curr_jpy": 2457281,
+      "usdjpy": 162.335,
       "source": "Yahoo Finance close",
-      "curr_date": "2026-12-28",
-      "prev_date": "2026-12-24",
+      "curr_date": "2026-12-29",
+      "prev_date": "2026-12-28",
       "stale": false,
       "corporate_action_review": false,
       "split_events": [],
@@ -111,15 +111,15 @@
       "name": "QQQ ナスダック100ETF",
       "type": "ETF",
       "shares": 16,
-      "prev_price": 680.84,
-      "curr_price": 678.67,
-      "change_pct": -0.32,
-      "prev_jpy": 1771088,
-      "curr_jpy": 1766855,
-      "usdjpy": 162.713,
+      "prev_price": 678.67,
+      "curr_price": 674.72,
+      "change_pct": -0.58,
+      "prev_jpy": 1767105,
+      "curr_jpy": 1752491,
+      "usdjpy": 162.335,
       "source": "Yahoo Finance close",
-      "curr_date": "2026-12-28",
-      "prev_date": "2026-12-24",
+      "curr_date": "2026-12-29",
+      "prev_date": "2026-12-28",
       "stale": false,
       "corporate_action_review": false,
       "split_events": [],
@@ -130,15 +130,15 @@
       "name": "DRAM メモリ半導体ETF",
       "type": "ETF",
       "shares": 1,
-      "prev_price": 40.37,
-      "curr_price": 39.97,
-      "change_pct": -0.99,
-      "prev_jpy": 6563,
-      "curr_jpy": 6504,
-      "usdjpy": 162.713,
+      "prev_price": 39.97,
+      "curr_price": 38.97,
+      "change_pct": -2.5,
+      "prev_jpy": 6505,
+      "curr_jpy": 6326,
+      "usdjpy": 162.335,
       "source": "Yahoo Finance close",
-      "curr_date": "2026-12-28",
-      "prev_date": "2026-12-24",
+      "curr_date": "2026-12-29",
+      "prev_date": "2026-12-28",
       "stale": false,
       "corporate_action_review": false,
       "split_events": [],
@@ -149,15 +149,15 @@
       "name": "VT 全世界株式ETF",
       "type": "ETF",
       "shares": 1,
-      "prev_price": 150.92,
-      "curr_price": 150.49,
-      "change_pct": -0.28,
-      "prev_jpy": 24537,
-      "curr_jpy": 24487,
-      "usdjpy": 162.713,
+      "prev_price": 150.49,
+      "curr_price": 150.06,
+      "change_pct": -0.29,
+      "prev_jpy": 24490,
+      "curr_jpy": 24360,
+      "usdjpy": 162.335,
       "source": "Yahoo Finance close",
-      "curr_date": "2026-12-28",
-      "prev_date": "2026-12-24",
+      "curr_date": "2026-12-29",
+      "prev_date": "2026-12-28",
       "stale": false,
       "corporate_action_review": false,
       "split_events": [],
@@ -168,15 +168,15 @@
       "name": "SPYD 米国高配当ETF",
       "type": "ETF",
       "shares": 2,
-      "prev_price": 47.87,
-      "curr_price": 47.98,
-      "change_pct": 0.23,
-      "prev_jpy": 15566,
-      "curr_jpy": 15614,
-      "usdjpy": 162.713,
+      "prev_price": 47.98,
+      "curr_price": 47.92,
+      "change_pct": -0.13,
+      "prev_jpy": 15616,
+      "curr_jpy": 15558,
+      "usdjpy": 162.335,
       "source": "Yahoo Finance close",
-      "curr_date": "2026-12-28",
-      "prev_date": "2026-12-24",
+      "curr_date": "2026-12-29",
+      "prev_date": "2026-12-28",
       "stale": false,
       "corporate_action_review": false,
       "split_events": [],
@@ -190,14 +190,18 @@
       "type": "投資信託",
       "fund_code": "29313233",
       "units": 132166,
-      "prev_nav": 27076.0,
-      "curr_nav": 27139.0,
-      "change_pct": 0.23,
-      "prev_jpy": 357853,
-      "curr_jpy": 358685,
+      "prev_nav": 27139.0,
+      "curr_nav": 26986.0,
+      "change_pct": -0.56,
+      "prev_jpy": 358685,
+      "curr_jpy": 356663,
       "source": "協会CSV",
-      "curr_date": "2026-12-29",
+      "curr_date": "2026-12-30",
       "nav_series": [
+        {
+          "date": "2026-12-30",
+          "jpy": 356663
+        },
         {
           "date": "2026-12-29",
           "jpy": 358685
@@ -673,10 +677,6 @@
         {
           "date": "2026-07-06",
           "jpy": 373488
-        },
-        {
-          "date": "2026-07-03",
-          "jpy": 372774
         }
       ]
     },
@@ -685,14 +685,18 @@
       "type": "投資信託",
       "fund_code": "89311199",
       "units": 850904,
-      "prev_nav": 40615.0,
-      "curr_nav": 40738.0,
-      "change_pct": 0.3,
-      "prev_jpy": 3455947,
-      "curr_jpy": 3466413,
+      "prev_nav": 40738.0,
+      "curr_nav": 40611.0,
+      "change_pct": -0.31,
+      "prev_jpy": 3466413,
+      "curr_jpy": 3455606,
       "source": "協会CSV",
-      "curr_date": "2026-12-29",
+      "curr_date": "2026-12-30",
       "nav_series": [
+        {
+          "date": "2026-12-30",
+          "jpy": 3455606
+        },
         {
           "date": "2026-12-29",
           "jpy": 3466413
@@ -1168,10 +1172,6 @@
         {
           "date": "2026-07-06",
           "jpy": 3452883
-        },
-        {
-          "date": "2026-07-03",
-          "jpy": 3446246
         }
       ]
     },
@@ -1180,14 +1180,18 @@
       "type": "投資信託",
       "fund_code": "04311181",
       "units": 378613,
-      "prev_nav": 97791.0,
-      "curr_nav": 97753.0,
-      "change_pct": -0.04,
-      "prev_jpy": 3702494,
-      "curr_jpy": 3701056,
+      "prev_nav": 97753.0,
+      "curr_nav": 96668.0,
+      "change_pct": -1.11,
+      "prev_jpy": 3701056,
+      "curr_jpy": 3659976,
       "source": "協会CSV",
-      "curr_date": "2026-12-29",
+      "curr_date": "2026-12-30",
       "nav_series": [
+        {
+          "date": "2026-12-30",
+          "jpy": 3659976
+        },
         {
           "date": "2026-12-29",
           "jpy": 3701056
@@ -1663,10 +1667,6 @@
         {
           "date": "2026-07-06",
           "jpy": 3522577
-        },
-        {
-          "date": "2026-07-03",
-          "jpy": 3515952
         }
       ]
     },
@@ -1675,14 +1675,18 @@
       "type": "投資信託",
       "fund_code": "8931224C",
       "units": 1999881,
-      "prev_nav": 13248.0,
-      "curr_nav": 13357.0,
-      "change_pct": 0.82,
-      "prev_jpy": 2649442,
-      "curr_jpy": 2671241,
+      "prev_nav": 13357.0,
+      "curr_nav": 13377.0,
+      "change_pct": 0.15,
+      "prev_jpy": 2671241,
+      "curr_jpy": 2675241,
       "source": "協会CSV",
-      "curr_date": "2026-12-29",
+      "curr_date": "2026-12-30",
       "nav_series": [
+        {
+          "date": "2026-12-30",
+          "jpy": 2675241
+        },
         {
           "date": "2026-12-29",
           "jpy": 2671241
@@ -2158,10 +2162,6 @@
         {
           "date": "2026-07-06",
           "jpy": 2462853
-        },
-        {
-          "date": "2026-07-03",
-          "jpy": 2458254
         }
       ]
     },
@@ -2170,14 +2170,18 @@
       "type": "投資信託",
       "fund_code": "79314186",
       "units": 36240,
-      "prev_nav": 59605.0,
-      "curr_nav": 59696.0,
-      "change_pct": 0.15,
-      "prev_jpy": 216009,
-      "curr_jpy": 216338,
+      "prev_nav": 59696.0,
+      "curr_nav": 59161.0,
+      "change_pct": -0.9,
+      "prev_jpy": 216338,
+      "curr_jpy": 214399,
       "source": "協会CSV",
-      "curr_date": "2026-12-29",
+      "curr_date": "2026-12-30",
       "nav_series": [
+        {
+          "date": "2026-12-30",
+          "jpy": 214399
+        },
         {
           "date": "2026-12-29",
           "jpy": 216338
@@ -2653,10 +2657,6 @@
         {
           "date": "2026-07-06",
           "jpy": 253267
-        },
-        {
-          "date": "2026-07-03",
-          "jpy": 251680
         }
       ]
     },
@@ -2665,14 +2665,18 @@
       "type": "投資信託",
       "fund_code": "89311265",
       "units": 5681061,
-      "prev_nav": 9719.0,
-      "curr_nav": 9742.0,
-      "change_pct": 0.24,
-      "prev_jpy": 5521423,
-      "curr_jpy": 5534490,
+      "prev_nav": 9742.0,
+      "curr_nav": 9687.0,
+      "change_pct": -0.56,
+      "prev_jpy": 5534490,
+      "curr_jpy": 5503244,
       "source": "協会CSV",
-      "curr_date": "2026-12-29",
+      "curr_date": "2026-12-30",
       "nav_series": [
+        {
+          "date": "2026-12-30",
+          "jpy": 5503244
+        },
         {
           "date": "2026-12-29",
           "jpy": 5534490
@@ -3148,10 +3152,6 @@
         {
           "date": "2026-07-06",
           "jpy": 5762868
-        },
-        {
-          "date": "2026-07-03",
-          "jpy": 5752074
         }
       ]
     }
@@ -4421,6 +4421,14 @@
       "date": "2026-12-30",
       "total_jpy": 39989938,
       "usdjpy": 162.713,
+      "cash_flow_jpy": 0,
+      "complete": true,
+      "stale": false
+    },
+    {
+      "date": "2026-12-31",
+      "total_jpy": 39808352,
+      "usdjpy": 162.335,
       "cash_flow_jpy": 0,
       "complete": true,
       "stale": false
