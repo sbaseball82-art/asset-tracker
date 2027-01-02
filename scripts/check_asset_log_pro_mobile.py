@@ -41,6 +41,10 @@ FIXTURE = {
                 {"date": "2026-12-05", "total_jpy": 30_000_000, "complete": True, "stale": False}],
     "direct_usd_per_yen_jpy": 150_000,
     "dividends": {"status":"partial","as_of":"2026-12-05","period_start":"2025-12-06",
+       "years":{"rate":150,"fx_date":"2026-12-04","rows":[
+           {"symbol":"TEST","totals":{"2024":1,"2025":1.25,"2026":1.1},
+            "events":[{"ex_date":"2025-03-01","amount":0.5,"pay_date":None},
+                      {"ex_date":"2025-09-01","amount":0.75,"pay_date":None}]}]},
        "covered_count":2,"holding_count":12,"coverage_pct":25,"covered_annual_jpy":3000,"annual_jpy":None,
        "rows":[{"symbol":"TEST","category":"etf","yield_pct":0.03,"annual_jpy":2100,"event_count":1,"latest_ex_date":"2026-06-01"},
                {"symbol":"8931224C","category":"fund","yield_pct":0.18,"annual_jpy":900,"event_count":1,"latest_ex_date":"2026-06-29"}],"monthly":[{"month":"2026-06","covered_jpy":3000}],"excluded":[{"symbol":"FUND","reason":"未取得"}]},
@@ -299,6 +303,31 @@ def run(browser_type, name, device, url, out, source, full=False):
     expect(page.locator("#dividendHome")).to_contain_text("3,000円")
     expect(page.locator("#dividendHome .line").filter(has_text="うち投信分配金")).to_contain_text("900円")
     expect(page.locator("#dividendHome")).to_contain_text("一部のみ取得")
+    page.locator("#openAnnual").tap()
+    expect(page.locator("#annualCard")).to_be_visible()
+    expect(page.locator("#distributionYear")).to_have_value("2025")
+    instrument=page.locator('#annualReport [data-symbol="TEST"]')
+    expect(instrument).to_contain_text("+25.00%")
+    expect(instrument).to_contain_text("5,812円")
+    if full:
+        page.locator("#balanceEditor summary").tap()
+        for d, quantity in [("2025-01-01","10"),("2025-08-01","20")]:
+            page.locator("#balanceSymbol").select_option("TEST")
+            page.locator("#balanceDate").fill(d)
+            page.locator("#balanceQuantity").fill(quantity)
+            page.locator("#balanceSave").tap()
+        expect(page.locator("#balanceList .balance-entry")).to_have_count(2)
+        page.locator("#balanceEditor summary").tap()
+        instrument.locator("summary").tap()
+        expect(instrument).to_contain_text("3,000円")
+        expect(instrument).to_contain_text("10株")
+        expect(instrument).to_contain_text("20株")
+        instrument.screenshot(path=str(out / f"{name}-annual.png"))
+        page.locator("#distributionYear").select_option("2026")
+        expect(instrument.locator("summary")).to_contain_text("年途中")
+        page.locator("#distributionYear").select_option("2025")
+        instrument.locator("summary").tap()
+    check_page(page,"home")
     page.locator("#openHoldings").tap()
     expect(page.locator("#holdingSummary")).to_contain_text("30,000,000円")
     expect(page.locator("#holdings .holding-row")).to_have_count(12)
@@ -360,6 +389,13 @@ def run(browser_type, name, device, url, out, source, full=False):
         expect(page.locator("#dividendSummary")).to_contain_text("投信は決算月")
         expect(page.locator("#dividendSummary")).to_contain_text("全体の年間配当額ではありません")
         expect(page.locator("#dividendSummary .line").first).to_contain_text("未確認")
+        page.locator("#receiptDate").fill("2024-07-12")
+        page.locator("#receiptSymbol").fill("GROSS")
+        page.locator("#receiptGross").fill("8765")
+        page.locator("#addReceipt").tap()
+        expect(page.locator("#incomeActual")).to_contain_text("8,765円")
+        expect(page.locator("#incomeActual")).to_contain_text("未確認")
+        page.locator("#incomeReceipts button").first.tap()
         page.locator("#receiptDate").fill("2025-12-01")
         page.locator("#receiptSymbol").fill("TEST")
         page.locator("#receiptGross").fill("1000")

@@ -18,9 +18,10 @@ from src.portfolio_dividends import iso, year_start, number
 from src.portfolio_analysis import USD_LISTED_PRODUCTS
 from src.official_dividends import merge_verified_snapshot
 from src.fund_distributions import add_fund_distributions
+from src.distribution_history import add_history, US
 
 
-def checked_events(dates, closes, dividends, splits, expected):
+def checked_events(dates, closes, dividends, splits, expected, *, allow_empty=False):
     """Reject missing/extra/duplicate sessions, invalid values and splits."""
     if not expected or dates != expected or not (len(dates)==len(closes)==len(dividends)==len(splits)):
         return None
@@ -30,7 +31,7 @@ def checked_events(dates, closes, dividends, splits, expected):
             return None
         if div>0:
             events.append({"ex_date":dt.isoformat(),"amount":div})
-    return events or None
+    return events if events or allow_empty else None
 
 
 def completed_sessions(schedule, stamp):
@@ -68,6 +69,32 @@ def unit_history(ticker, sessions, current, start):
     return unit_pair(events, sessions[-1])
 
 
+def extend_history(portfolio, feed, calendar, mcal, yf, stamp, end, last):
+    """Query only the unreviewed portion, including every New York session."""
+    sessions = []
+    if last.year >= 2027:
+        sessions=completed_sessions(calendar.schedule(start_date="2027-01-01", end_date=last.isoformat()),stamp)
+    updates={}
+    for s in US:
+        row=(portfolio.get("etf") or {}).get(s) or (portfolio.get("stocks") or {}).get(s)
+        if not row or not sessions or sessions[-1]!=last or iso(row.get("curr_date"))!=last:
+            continue
+        try:
+            frame=yf.Ticker(s).history(start=sessions[0].isoformat(),
+                end=(last+timedelta(days=1)).isoformat(),auto_adjust=False,actions=True,raise_errors=True)
+            dates=[i.tz_convert(ZoneInfo("America/New_York")).date() for i in frame.index]
+            values=[[float(v) for v in frame[key]] for key in ("Close","Dividends","Stock Splits")]
+            checked=checked_events(dates,*values,sessions,allow_empty=True)
+            if checked is not None:
+                updates[s]=[dict(ex_date=e['ex_date'],amount=round(e['amount'],8)) for e in checked]
+        except Exception:
+            print(f"米国配当を確認できません: {s}",file=sys.stderr)
+    jp=mcal.get_calendar("JPX").valid_days(start_date=end-timedelta(days=10),end_date=end)
+    if not len(jp):
+        raise ValueError("JPX calendar unavailable")
+    add_history(portfolio,feed,last,updates,jp[-1].date())
+
+
 def collect(portfolio):
     import yfinance as yf
     import pandas_market_calendars as mcal
@@ -80,6 +107,9 @@ def collect(portfolio):
     expected=completed_sessions(mcal.get_calendar("NYSE").schedule(start_date=start.isoformat(),end_date=end.isoformat()),stamp)
     if not expected:
         raise ValueError("market calendar unavailable")
+    if end.year >= 2027:
+        extend_history(portfolio,result,mcal.get_calendar("NYSE"),mcal,yf,stamp,end,expected[-1])
+        return report_coverage(portfolio,result)
     previous_end=year_start(expected[-1])-timedelta(days=1)
     try:
         previous=completed_sessions(mcal.get_calendar("NYSE").schedule(
@@ -123,6 +153,10 @@ def collect(portfolio):
         add_fund_distributions(portfolio, result, calendar=mcal.get_calendar("JPX"))
     except Exception:
         print("投信の分配金取得処理を確認してください", file=sys.stderr)
+    return report_coverage(portfolio,result)
+
+
+def report_coverage(portfolio,result):
     missing=sorted({symbol for kind in ("stocks","etf","fund")
                     for symbol in (portfolio.get(kind) or {})}-set(result["instruments"]))
     if missing:

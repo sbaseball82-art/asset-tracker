@@ -1,3 +1,4 @@
+import {setupAnnual} from './annual.mjs';
 import {groupedValues,donut,ring,linePlot,monthlyBars,allocationPercent,postGraphic} from './charts.mjs';
 import {emptyIncome,validateIncome,summarizeIncome,monthlyIncome,incomeBySymbol,dividendScenario} from './income.mjs';
 import {MAX_BACKUP_BYTES,parseEnvelope,seal,unseal} from './private-storage.mjs';
@@ -165,6 +166,7 @@ function goalRows(box,value,label){
  const rings=el('div');rings.className='viz-rings';for(const goal of [1000000,2000000,3000000])ring(rings,value,goal,'年'+goal/10000+'万円','月 '+yen(goal/12));box.append(rings);
 }
 function renderIncome(){
+ annualReport.render();
  life.render();
  shareLab?.render();
  const d=current()!==null?data?.dividends:null;
@@ -197,11 +199,11 @@ function renderIncome(){
   const peak=Math.max(1,...months.map(m=>m.net??0));
   for(const m of months){
    const row=el('div');row.dataset.month=String(m.month).padStart(2,'0');
-   line(row,m.month+'月・税引後',m.net===null?'未記録':yen(m.net));
+   line(row,m.month+'月・税引後',m.count?yen(m.net):'未記録');
    if(m.net!==null){
     const p=el('progress');p.max=peak;p.value=m.net;p.setAttribute('aria-label',m.month+'月の記録済み税引後配当');row.append(p);
-    line(row,'税引前（全'+m.count+'件）',yen(m.gross));
    }
+   if(m.count)line(row,'税引前（全'+m.count+'件）',yen(m.gross));
    if(m.other!==null)line(row,'元本払戻・区分不明（除外）',yen(m.other));
    monthly.append(row);
   }
@@ -211,7 +213,7 @@ function renderIncome(){
  linePlot(growth,s.years.map(([y,v])=>({x:Number(y),y:v,label:y+'年'})),{label:'年別の税引後配当記録（未登録年は接続しない）',step:1,zero:true});
  const max=Math.max(1,...s.years.map(x=>x[1]));for(const [y,v] of s.years){line(growth,y+'年（記録分）',yen(v));const p=el('progress');p.max=max;p.value=v;p.setAttribute('aria-label',y+'年の受取額');growth.append(p);}
  const receipts=$('incomeReceipts');receipts.replaceChildren();
- for(const [i,r] of income.receipts.entries()){const row=el('div');line(row,r.date+' '+displaySymbol(r.symbol)+' '+r.account,yen(r.net));const b=el('button','この記録を削除');b.addEventListener('click',()=>{if(confirm('この記録を削除しますか？')){income.receipts.splice(i,1);renderIncome();}});row.append(b);receipts.append(row);}
+ for(const [i,r] of income.receipts.entries()){const row=el('div');line(row,r.date+' '+displaySymbol(r.symbol)+' '+r.account,'税前 '+yen(r.gross)+' ／ 税後 '+yen(r.net));const b=el('button','この記録を削除');b.addEventListener('click',()=>{if(confirm('この記録を削除しますか？')){income.receipts.splice(i,1);renderIncome();}});row.append(b);receipts.append(row);}
  const pub=$('publicCalendar');pub.replaceChildren();pub.append(el('h4','公表予定・履歴（支払日は未公表の場合あり）'));
  if(!d?.calendar?.length)pub.append(el('p','公表日程未取得'));
  for(const r of d?.calendar||[])line(pub,(r.status==='scheduled'?'予定（変更あり） ':'実績 ')+displaySymbol(r.symbol)+' 権利落ち・決算 '+r.ex_date,'支払 '+(r.pay_date||'未確認'));
@@ -233,15 +235,15 @@ function renderIncome(){
 $('addReceipt').addEventListener('click',()=>{
  try{
  const r={date:$('receiptDate').value,symbol:$('receiptSymbol').value.trim().toUpperCase(),account:$('receiptAccount').value,kind:$('receiptKind').value,gross:numberInput('receiptGross'),net:numberInput('receiptNet')};
- if(r.date>localDay()||($('receiptGross').value!==''&&r.gross===null)||!$('receiptDate').validity.valid)throw Error('receipt');
+ if(r.date>localDay()||!$('receiptNet').validity.valid||!$('receiptGross').validity.valid||($('receiptGross').value!==''&&r.gross===null)||!$('receiptDate').validity.valid)throw Error('receipt');
  if(income.receipts.some(v=>JSON.stringify(v)===JSON.stringify(r))&&!confirm('同じ内容の記録があります。別の入金として追加しますか？'))return;
- income=validateIncome({receipts:[...income.receipts,r],schedules:income.schedules});$('receiptGross').value='';$('receiptNet').value='';set('incomeStatus','記録を追加しました。設定で暗号化保存してください。');renderIncome();
+ income=validateIncome({...income,receipts:[...income.receipts,r],schedules:income.schedules});$('receiptGross').value='';$('receiptNet').value='';$('incomeYear').value=r.date.slice(0,4);set('incomeStatus','記録を追加しました。設定で暗号化保存してください。');renderIncome();
  }catch(e){set('incomeStatus','日付・銘柄・金額を確認してください。記録上限は予定と合わせて180件です。');}
 });
 $('addSchedule').addEventListener('click',()=>{
  try{const r={symbol:$('scheduleSymbol').value.trim().toUpperCase(),ex:$('scheduleEx').value||null,pay:$('schedulePay').value||null};
  if(income.schedules.some(v=>JSON.stringify(v)===JSON.stringify(r)))throw Error('duplicate');
- income=validateIncome({receipts:income.receipts,schedules:[...income.schedules,r]});set('scheduleStatus','本人用予定を追加しました。設定で暗号化保存してください。');renderIncome();
+ income=validateIncome({...income,receipts:income.receipts,schedules:[...income.schedules,r]});set('scheduleStatus','本人用予定を追加しました。設定で暗号化保存してください。');renderIncome();
  }catch(e){set('scheduleStatus','日付・銘柄・重複・記録上限を確認してください。');}
 });
 for(const id of ['incomeYear','expenses','simIncome','simYield','simGrowth','simReinvest'])$(id).addEventListener('input',renderIncome);
@@ -467,7 +469,7 @@ $('applyDcYen').addEventListener('click',()=>{
 for(const id of ['dcCost','dcFee'])$(id).addEventListener('input',renderDc);
 $('applyCapacity').addEventListener('click',()=>{const cap=investmentCapacity(parseAmount($('net').value),parseAmount($('expenses').value));if(cap!==null&&cap>=0){$('annual').value=String(cap);updatePlan();}});
 const storageKey='asset-log-pro:private:encrypted:v1';
-function resetPrivate(){life.reset();purchase.reset();resetDcInputs();shareLab?.reset();income=emptyIncome();for(const id of ['receiptSymbol','receiptGross','receiptNet','scheduleSymbol','scheduleEx','schedulePay','simIncome'])$(id).value='';$('receiptDate').value=localDay();$('incomeYear').value=localDay().slice(0,4);$('receiptAccount').selectedIndex=0;$('receiptKind').selectedIndex=0;$('simYield').value='3';$('simGrowth').value='2';$('simReinvest').value='100';set('incomeStatus','');set('scheduleStatus','');for(const id of ids)$(id).value=id==='annual'?'0':id==='rate'?'5':id==='base'?'public':'';$('verified').checked=false;$('passphrase').value='';updatePlan();renderIncome();}
+function resetPrivate(){annualReport.reset();life.reset();purchase.reset();resetDcInputs();shareLab?.reset();income=emptyIncome();for(const id of ['receiptSymbol','receiptGross','receiptNet','scheduleSymbol','scheduleEx','schedulePay','simIncome'])$(id).value='';$('receiptDate').value=localDay();$('incomeYear').value=localDay().slice(0,4);$('receiptAccount').selectedIndex=0;$('receiptKind').selectedIndex=0;$('simYield').value='3';$('simGrowth').value='2';$('simReinvest').value='100';set('incomeStatus','');set('scheduleStatus','');for(const id of ids)$(id).value=id==='annual'?'0':id==='rate'?'5':id==='base'?'public':'';$('verified').checked=false;$('passphrase').value='';updatePlan();renderIncome();}
 function restorePrivate(plain){resetPrivate();for(const id of ids)$(id).value=plain.fields[id];$('verified').checked=false;income=plain.income??emptyIncome();updatePlan();renderIncome();}
 const storageControls=['save','unlock','lock','clear','exportBackup','importBackup','backupFile','passphrase'];
 let storageBusy=false;
@@ -541,6 +543,8 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catc
 for(const b of document.querySelectorAll('[data-history-days]'))b.addEventListener('click',()=>{historyDays=b.dataset.historyDays==='all'?null:Number(b.dataset.historyDays);for(const other of document.querySelectorAll('[data-history-days]'))other.setAttribute('aria-pressed',String(other===b));renderChart();});
 for(const b of document.querySelectorAll('[data-allocation-mode]'))b.addEventListener('click',()=>{allocationMode=b.dataset.allocationMode;for(const other of document.querySelectorAll('[data-allocation-mode]'))other.setAttribute('aria-pressed',String(other===b));const total=current();renderAllocation(total!==null,total,Array.isArray(data?.holdings)?data.holdings:[]);});
 for(const b of document.querySelectorAll('[data-risk-days]'))b.addEventListener('click',()=>{riskDays=b.dataset.riskDays==='all'?null:Number(b.dataset.riskDays);for(const other of document.querySelectorAll('[data-risk-days]'))other.setAttribute('aria-pressed',String(other===b));renderRiskHistory();});
+const annualReport=setupAnnual(()=>({snapshot:current()===null?null:data,income}),updated=>{income=updated;annualReport.render();},localDay);
+$('openAnnual').onclick=()=>{document.querySelector('nav button[data-tab="analysis"]').click();$('annualCard').scrollIntoView({block:'start'});};
 const life=setupLife(()=>({snapshot:current()===null?null:data,income,year:$('incomeYear').value}),ownBalance);
 const purchase=setupPurchase(()=>current()===null?null:data);
 const balanceReplay=setupReplay(()=>current()===null?null:data);
