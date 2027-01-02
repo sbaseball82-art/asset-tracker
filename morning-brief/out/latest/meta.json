@@ -1,10 +1,10 @@
 [
  {
   "slot": 1,
-  "template_id": "T1",
-  "topic_tag": "quiet",
-  "ticker": "^GSPC",
-  "score": null,
-  "headline": "材料待ち S&P500 -0.90%"
+  "template_id": "T3",
+  "topic_tag": "rates",
+  "ticker": "^TNX",
+  "score": 0.4519,
+  "headline": "米10年金利急伸 +14bp"
  }
 ]

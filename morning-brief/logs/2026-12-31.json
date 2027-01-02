@@ -1,0 +1,79 @@
+{
+ "date": "2026-12-31",
+ "generated_at": "2027-01-02T01:44:18",
+ "max_cards": 2,
+ "adopted": [
+  {
+   "ticker": "^TNX",
+   "name": "米10年金利",
+   "theme": "金利",
+   "headline": "米10年金利急伸 +14bp",
+   "conclusion": "z=+2.7σは通常の値動きの外。前提が変わった可能性",
+   "score": 0.4519,
+   "score_parts": {
+    "z": 0.2353,
+    "volume": 0.0,
+    "media": 0.0667,
+    "sns": 0.0,
+    "holdings": 0.07,
+    "calendar": 0.0,
+    "global": 0.08,
+    "learn": 0.0
+   },
+   "n_media": 2,
+   "sns_heat": 0.0,
+   "slot": 1,
+   "template_id": "T3",
+   "topic_tag": "rates",
+   "numbers": [
+    {
+     "label": "米10年金利 日次",
+     "value": "+14bp",
+     "sub": "5.20% / z=+2.7σ",
+     "source": "yfinance終値",
+     "asof": "2026-12-31"
+    },
+    {
+     "label": "6ヶ月騰落",
+     "value": "+15.9%",
+     "sub": "米10年金利",
+     "source": "yfinance終値",
+     "asof": "2026-12-31"
+    },
+    {
+     "label": "S&P500 日次",
+     "value": "-0.9%",
+     "sub": "同日",
+     "source": "yfinance終値",
+     "asof": "2026-12-31"
+    },
+    {
+     "label": "SOX指数 日次",
+     "value": "-1.6%",
+     "sub": "同日",
+     "source": "yfinance終値",
+     "asof": "2026-12-31"
+    },
+    {
+     "label": "ドル円 日次",
+     "value": "-0.2%",
+     "sub": "同日",
+     "source": "yfinance終値",
+     "asof": "2026-12-31"
+    },
+    {
+     "label": "米10年利回り",
+     "value": "5.21%",
+     "sub": "2026-12-31",
+     "source": "米財務省",
+     "asof": "2026-12-31"
+    }
+   ],
+   "files": [
+    "/home/runner/work/asset-tracker/asset-tracker/morning-brief/out/2026-12-31_1.png",
+    "/home/runner/work/asset-tracker/asset-tracker/morning-brief/out/2026-12-31_1.txt"
+   ]
+  }
+ ],
+ "skipped": []
+}
