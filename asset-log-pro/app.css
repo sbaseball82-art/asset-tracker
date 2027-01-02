@@ -99,3 +99,26 @@ input[type=file]{display:block;max-width:100%;width:100%;min-width:0;font:inheri
 .life-month input{width:100%;text-align:center;margin:0}
 .life summary{padding:12px 0;min-height:44px;color:#67d8ce}
 .life button{max-width:100%}
+
+/* Calendar-year reports and the local eligibility register */
+#annualCard,#grossEntry{scroll-margin-top:100px}
+#annualCard label,#annualCard input,#annualCard select,#annualCard button{max-width:100%;min-width:0;box-sizing:border-box}
+#annualCard input,#annualCard select,#annualCard button{display:block;width:100%;min-height:44px;font-size:16px;margin:6px 0 10px}
+#annualCard small{display:block;color:#afc1d7;overflow-wrap:anywhere}
+#balanceEditor{margin:12px 0;padding:4px 12px;background:#0d172a;border:1px solid #334661;border-radius:12px}
+.balance-entry{display:flex;align-items:center;gap:6px;font-size:13px;overflow-wrap:anywhere;border-top:1px solid #304057}
+#annualCard .balance-entry button{width:auto;flex:none;margin:4px 0 4px auto;font-size:14px}
+.annual-heading{border-radius:14px;background:#132c39;padding:14px;margin:14px 0}
+.annual-total{display:block;font-size:clamp(23px,7vw,32px);color:#7ee7ce;letter-spacing:-.03em}
+#annualCard .line{flex-wrap:wrap;gap:3px 8px;font-size:14px;overflow-wrap:anywhere}
+#annualCard .line strong{max-width:100%;white-space:normal}
+.annual-item{border-top:1px solid #304057;padding:4px 0}
+.annual-item summary{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 8px;align-items:center}
+.annual-item summary::-webkit-details-marker{display:none}
+.annual-item summary strong:before{content:"＋ ";color:#60d8c7}
+.annual-item[open] summary strong:before{content:"− "}
+.annual-item summary span,.annual-item summary b{text-align:right;overflow-wrap:anywhere}
+.annual-item summary strong{font-size:15px;overflow-wrap:anywhere}
+.annual-item summary b,.annual-item summary small{font-size:13px}
+.annual-item h4{font-size:14px;margin:16px 0 4px}
+.annual-event{background:#0b1627;border-radius:8px;padding:6px 10px;margin:8px 0}
