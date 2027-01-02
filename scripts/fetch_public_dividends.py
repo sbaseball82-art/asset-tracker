@@ -1,8 +1,8 @@
 """Optional free public-data collector. Writes a fresh explicit output path only.
 
-Yahoo Finance via yfinance (existing dependency). US-listed products only.
+Yahoo Finance via yfinance (existing dependency). US-listed products.
 No empty series is treated as confirmed zero; a split or incomplete price
-window causes exclusion. Japanese funds need separately verified distribution
+window causes exclusion. Japanese funds use separate verified distribution
 history; NAV changes and internal reinvestment are not cash distributions.
 """
 from __future__ import annotations
@@ -17,6 +17,7 @@ sys.path.insert(0,str(ROOT))
 from src.portfolio_dividends import iso, year_start, number
 from src.portfolio_analysis import USD_LISTED_PRODUCTS
 from src.official_dividends import merge_verified_snapshot
+from src.fund_distributions import add_fund_distributions
 
 
 def checked_events(dates, closes, dividends, splits, expected):
@@ -118,6 +119,10 @@ def collect(portfolio):
                 # No zero fallback and no raw response/credential logs.
                 print(f"未取得: {symbol}",file=sys.stderr)
     result=merge_verified_snapshot(result)
+    try:
+        add_fund_distributions(portfolio, result, calendar=mcal.get_calendar("JPX"))
+    except Exception:
+        print("投信の分配金取得処理を確認してください", file=sys.stderr)
     missing=sorted({symbol for kind in ("stocks","etf","fund")
                     for symbol in (portfolio.get(kind) or {})}-set(result["instruments"]))
     if missing:
