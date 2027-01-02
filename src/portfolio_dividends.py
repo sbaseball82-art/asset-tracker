@@ -5,6 +5,7 @@ Public market data only. Missing or stale coverage is not a zero payout.
 from __future__ import annotations
 from datetime import date, timedelta
 import math
+from decimal import Decimal
 
 
 def number(value):
@@ -51,6 +52,10 @@ def analyze_dividends(portfolio, feed=None):
     items=(feed or {}).get("instruments") or {}
     if not isinstance(items,dict):
         return result
+    if "years" in feed:
+        from src.distribution_history import check_years
+        check_years(feed["years"], {symbol for _,symbol,_ in holdings}, end)
+        result["years"] = feed["years"]
     fx = portfolio.get("fx") or {}
     fx_date = iso(fx.get("curr_date"))
     fx_ok=(fx.get("stale") is False and number(fx.get("rate")) and fx["rate"]>0
@@ -102,28 +107,28 @@ def analyze_dividends(portfolio, feed=None):
                         break
                     amounts.append((dt,amount,pay))
                 if reason is None:
-                    factor=quantity/divisor*(fx["rate"] if expected_currency=="USD" else 1)
-                    annual=sum(v for _,v,_ in amounts)*factor
-                    if not number(annual):
+                    factor=Decimal(str(quantity))/divisor*Decimal(str(fx["rate"] if expected_currency=="USD" else 1))
+                    annual=sum(Decimal(str(v)) for _,v,_ in amounts)*factor
+                    if not number(float(annual)):
                         reason="計算値不正"
                     else:
                         result["rows"].append({"symbol":symbol,"category":kind,"currency":expected_currency,
                             "annual_jpy":round(annual),"event_count":len(amounts),
                             "latest_ex_date":max(seen).isoformat() if seen else None,
-                            "yield_pct":round(annual/h["curr_jpy"]*100,2) if h["curr_jpy"]>0 else None})
+                            "yield_pct":round(float(annual)/h["curr_jpy"]*100,2) if h["curr_jpy"]>0 else None})
                         pair=item.get("unit_pair")
                         if (expected_currency=="USD" and isinstance(pair,dict) and amounts
-                                and item.get("source")=="Yahoo Finance via yfinance historical dividends"
+                                and item.get("source") in ("Yahoo Finance via yfinance historical dividends","Reviewed 2026 history; Yahoo Finance from 2027")
                                 and all(number(pair.get(k)) and pair[k]>0 for k in ("previous","current"))
                                 and all(type(pair.get(k)) is int and 0<pair[k]<=366 for k in ("previous_count","current_count"))
                                 and item.get("last_session")==pair.get("end")
                                 and iso(pair.get("end")) and 0<=(end-iso(pair["end"])).days<=4):
                             comparisons.append({"symbol":symbol,**{k:pair[k] for k in
                                 ("previous","current","previous_count","current_count","end")}})
-                        cumulative=0.0
+                        cumulative=Decimal(0)
                         previous=0
                         for dt,value,pay in sorted(amounts):
-                            cumulative+=value
+                            cumulative+=Decimal(str(value))
                             rounded=round(cumulative*factor)
                             monthly[dt.strftime("%Y-%m")]+=rounded-previous
                             previous=rounded

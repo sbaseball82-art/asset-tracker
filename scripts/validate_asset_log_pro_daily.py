@@ -112,7 +112,10 @@ def validate(d, now, previous=None, holdings_feed=None):
     require(a["status"] in ("complete","partial","unavailable") and type(a["covered_count"]) is int and type(a["holding_count"]) is int and a["holding_count"]==len(held) and 0<=a["covered_count"]<=len(held),"invalid attribution coverage")
     require(a["coverage_pct"] is None or (nonnegative(a["coverage_pct"]) and a["coverage_pct"]<=100),"invalid attribution percentage")
     div=d["dividends"]
-    shape(div,"status as_of period_start covered_count holding_count coverage_pct covered_annual_jpy annual_jpy rows excluded monthly calendar" + (" unit_comparison" if isinstance(div,dict) and "unit_comparison" in div else ""))
+    if isinstance(div,dict) and "years" in div:
+        from src.distribution_history import check_years
+        check_years(div["years"],held,day(div["as_of"]))
+    shape(div,"status as_of period_start covered_count holding_count coverage_pct covered_annual_jpy annual_jpy rows excluded monthly calendar" + (" unit_comparison" if isinstance(div,dict) and "unit_comparison" in div else "") + (" years" if isinstance(div,dict) and "years" in div else ""))
     rows(div["rows"],"symbol category currency annual_jpy event_count latest_ex_date yield_pct")
     rows(div["excluded"],"symbol reason")
     rows(div["monthly"],"month covered_jpy")

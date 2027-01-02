@@ -7,26 +7,35 @@ const amount=v=>Number.isSafeInteger(v)&&v>=0&&v<=1e10;
 const symbol=v=>typeof v==='string'&&/^[A-Z0-9._-]{1,24}$/.test(v);
 const keys=(o,k)=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).sort().join(',')===k;
 export function validateIncome(o){
- if(!keys(o,'receipts,schedules')||!Array.isArray(o.receipts)||!Array.isArray(o.schedules)||o.receipts.length+o.schedules.length>MAX_RECORDS)throw Error('income');
+ if((!keys(o,'receipts,schedules')&&!keys(o,'positions,receipts,schedules'))||!Array.isArray(o.receipts)||!Array.isArray(o.schedules)||o.receipts.length+o.schedules.length>MAX_RECORDS)throw Error('income');
  const receipts=o.receipts.map(r=>{
-  if(!keys(r,'account,date,gross,kind,net,symbol')||!validDate(r.date)||!symbol(r.symbol)||!accounts.includes(r.account)||!kinds.includes(r.kind)||!amount(r.net)||(r.gross!==null&&(!amount(r.gross)||r.net>r.gross)))throw Error('receipt');
+  if(!keys(r,'account,date,gross,kind,net,symbol')||!validDate(r.date)||!symbol(r.symbol)||!accounts.includes(r.account)||!kinds.includes(r.kind)||(r.net===null?(r.kind!=='income'||r.gross===null):!amount(r.net))||(r.gross!==null&&(!amount(r.gross)||(r.net!==null&&r.net>r.gross))))throw Error('receipt');
   return {date:r.date,symbol:r.symbol,account:r.account,kind:r.kind,gross:r.gross,net:r.net};
  });
  const schedules=o.schedules.map(r=>{
   if(!keys(r,'ex,pay,symbol')||!symbol(r.symbol)||!(r.ex===null||validDate(r.ex))||!(r.pay===null||validDate(r.pay))||(!r.ex&&!r.pay)||(r.ex&&r.pay&&r.pay<r.ex))throw Error('schedule');
   return {symbol:r.symbol,ex:r.ex,pay:r.pay};
  });
- return {receipts,schedules};
+ if(!Object.hasOwn(o,'positions'))return {receipts,schedules};
+ if(!Array.isArray(o.positions)||o.positions.length>240)throw Error('positions');
+ const seen=new Set();
+ const positions=o.positions.map(p=>{
+  if(!keys(p,'date,quantity,symbol')||!validDate(p.date)||!symbol(p.symbol)||!amount(p.quantity))throw Error('position');
+  const key=p.symbol+'@'+p.date;if(seen.has(key))throw Error('duplicate');seen.add(key);
+  return {symbol:p.symbol,date:p.date,quantity:p.quantity};
+ });
+ return {receipts,schedules,positions};
 }
 export const emptyIncome=()=>({receipts:[],schedules:[]});
 export function summarizeIncome(receipts,year){
  const years=new Map(),accountTotals=new Map();let net=0,other=0,gross=0,grossKnown=true,count=0;
+ function add(map,k,n){map.set(k,n===null||map.get(k)===null?null:(map.get(k)??0)+n);}
  for(const r of receipts){
   const y=r.date.slice(0,4);
-  if(r.kind==='income'){years.set(y,(years.get(y)||0)+r.net);if(y===year){net+=r.net;count++;accountTotals.set(r.account,(accountTotals.get(r.account)||0)+r.net);if(r.gross===null)grossKnown=false;else gross+=r.gross;}}
+  if(r.kind==='income'){add(years,y,r.net);if(y===year){net=net===null||r.net===null?null:net+r.net;count++;add(accountTotals,r.account,r.net);if(r.gross===null)grossKnown=false;else gross+=r.gross;}}
   else if(y===year)other+=r.net;
  }
- return {net:count?net:null,gross:count&&grossKnown?gross:null,other,years:[...years].sort((a,b)=>a[0].localeCompare(b[0])),accounts:[...accountTotals],count};
+ return {net:count?net:null,gross:count&&grossKnown?gross:null,other,years:[...years].filter(([,n])=>n!==null).sort((a,b)=>a[0].localeCompare(b[0])),accounts:[...accountTotals],count};
 }
 export function dividendScenario(initial,yieldPct,growthPct,reinvestPct){
  if(!amount(initial)||![yieldPct,growthPct,reinvestPct].every(Number.isFinite)||yieldPct<0||yieldPct>30||growthPct< -50||growthPct>30||reinvestPct<0||reinvestPct>100)return null;
@@ -45,7 +54,7 @@ export function monthlyIncome(receipts,year){
   if(r.date.slice(0,4)!==year)continue;
   const m=months[Number(r.date.slice(5,7))-1];
   if(r.kind!=='income'){m.other=(m.other??0)+r.net;continue;}
-  m.count++;m.net=(m.net??0)+r.net;
+  m.net=r.net===null||(m.count>0&&m.net===null)?null:(m.net??0)+r.net;m.count++;
   if(r.gross===null)missingGross.add(m.month);
   else m.gross=(m.gross??0)+r.gross;
  }
@@ -62,10 +71,10 @@ export function incomeBySymbol(receipts,year){
  for(const r of valid){
   if(r.kind!=='income'||r.date.slice(0,4)!==year)continue;
   const t=totals.get(r.symbol)??{symbol:r.symbol,net:0,gross:0,count:0};
-  t.net+=r.net;t.count++;
+  t.net=t.net===null||r.net===null?null:t.net+r.net;t.count++;
   if(r.gross===null||t.gross===null)t.gross=null;
   else t.gross+=r.gross;
   totals.set(r.symbol,t);
  }
- return [...totals.values()].sort((a,b)=>b.net-a.net||a.symbol.localeCompare(b.symbol));
+ return [...totals.values()].sort((a,b)=>(b.net??-1)-(a.net??-1)||a.symbol.localeCompare(b.symbol));
 }

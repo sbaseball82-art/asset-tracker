@@ -160,7 +160,7 @@ function calendar(box,month,broker,income,snapshot){
     if(r.ex)add(r.ex,name(r.symbol)+' ・ 登録した権利落ち／決算','本人予定');
     if(r.pay)add(r.pay,name(r.symbol)+' ・ 登録した入金予定','本人予定');
   }
-  for(const r of income.receipts)if(r.kind==='income')add(r.date,name(r.symbol)+' ・ 受取記録',yen(r.net)+'（税引後）');
+  for(const r of income.receipts)if(r.kind==='income')add(r.date,name(r.symbol)+' ・ 受取記録',r.net===null?yen(r.gross)+'（税引前）':yen(r.net)+'（税引後）');
   if(!snapshot)box.append(el('small','公開記録は未取得・期限切れ。本人の記録だけを表示します。'));
   if(!items.length)box.append(el('p','この月の確認済み日程・登録記録はありません。'));
   for(const it of items.sort((a,b)=>a.date.localeCompare(b.date))){
@@ -183,7 +183,7 @@ export function setupLife(getState,ownBalance){
     const holding=new Map(snapshot?.holdings?.map(h=>[h.symbol,h.quantity]));
     const live=snapshot?.dividends?.unit_comparison;
     if(live?.rows?.length){
-      const group=section(box,'直近12か月の分配増減率',live.start+' 〜 '+live.end+' ／ 前年同期比・米ドル／株。Yahoo Finance、両期間で検証できた米国上場商品だけ。分配回数の違いは日程変更でも生じます。');
+      const group=section(box,'直近12か月の分配増減率',live.start+' 〜 '+live.end+' ／ 前年同期比・米ドル／株。公表履歴とYahoo Financeで両期間を確認できた米国商品。分配回数の違いは日程変更でも生じます。');
       for(const r of live.rows)compare(group,r.symbol,r.previous_count+'回 → '+r.current_count+'回',r.previous,r.current);
     }
     const reviewed=section(box,'2025 → 2026　同期比較','2026/12/20確認分。米国は1株、投信は1万口あたり。HDVは分配頻度変更のため四半期合計。SBI・SCHDは前年3月が無分配。');
