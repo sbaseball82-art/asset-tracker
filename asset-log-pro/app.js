@@ -115,6 +115,12 @@ function dividendHeadline(box,d){
  const hero=el('div',complete?yen(d.annual_jpy):partial?yen(d.covered_annual_jpy):'未算出');hero.className='hero small positive';box.append(hero);
  if(complete||partial){
   line(box,complete?'月平均換算':'取得済み分・月平均換算',yen((complete?d.annual_jpy:d.covered_annual_jpy)/12));
+  const funds=data.holdings?.filter(h=>h.category==='fund')||[];
+  if(funds.length&&Array.isArray(d.rows)){
+   const rows=d.rows.filter(r=>r.category==='fund');
+   const subtotal=rows.length&&rows.every(r=>finite(r.annual_jpy))?rows.reduce((sum,r)=>sum+r.annual_jpy,0):null;
+   line(box,'うち投信分配金（'+rows.length+'/'+funds.length+'本確認）',yen(subtotal));
+  }
   const coverage=el('p','取得確認 '+d.covered_count+'/'+d.holding_count+'商品（評価額ベース '+pct(d.coverage_pct)+'）');coverage.className=complete?'muted':'warning';box.append(coverage);
   if(finite(d.coverage_pct)){const p=el('progress');p.max=100;p.value=Math.max(0,Math.min(100,d.coverage_pct));p.setAttribute('aria-label','配当データの取得確認率');box.append(p);}
   if(partial)box.append(el('p','一部のみ取得。全体の年間配当額ではありません。'));
@@ -133,15 +139,16 @@ function renderDividends(ok){
   donut(box,displayEntries(groupedValues(d.rows,'symbol','annual_jpy',d.status==='complete'?d.annual_jpy:d.covered_annual_jpy)),'確認済み商品の配当構成','取得済み分');
   const max=Math.max(1,...d.rows.map(r=>r.annual_jpy));
   for(const r of d.rows){
-   const name=displaySymbol(r.symbol);
+   const fund=r.category==='fund';
+   const name=fund?'投信・'+(data.holdings?.find(h=>h.category==='fund'&&h.symbol===r.symbol)?.name||displaySymbol(r.symbol)):displaySymbol(r.symbol);
    line(box,name,yen(r.annual_jpy));
-   const bar=el('progress');bar.max=max;bar.value=r.annual_jpy;bar.className='dividendBar';bar.setAttribute('aria-label',displaySymbol(r.symbol)+' 年間参考額');box.append(bar);
-   const sub=el('p','利回り '+pct(r.yield_pct)+' ／ 権利落ち '+(r.event_count??'未確認')+'回'+(r.latest_ex_date?' ／ 直近 '+r.latest_ex_date:''));sub.className='muted';box.append(sub);
+   const bar=el('progress');bar.max=max;bar.value=r.annual_jpy;bar.className='dividendBar';bar.setAttribute('aria-label',name+' 年間参考額');box.append(bar);
+   const sub=el('p','利回り '+pct(r.yield_pct)+(fund?' ／ 分配 ':' ／ 権利落ち ')+(r.event_count??'未確認')+'回'+(r.latest_ex_date?' ／ 直近 '+r.latest_ex_date:''));sub.className='muted';box.append(sub);
   }
  }
  if(Array.isArray(d?.monthly)&&d.monthly.length){
-  box.append(el('h3','権利落ち月別の参考額'));
-  const hint=el('p','取得済み商品の過去の権利落ち日で集計。入金月・将来の予定ではありません。最初と最後の月は期間の一部だけを含む場合があります。');hint.className='muted';box.append(hint);
+  box.append(el('h3','権利落ち月別の参考額（投信は決算月）'));
+  const hint=el('p','株式・ETFは権利落ち日、投信は分配金の決算日で集計。入金月・将来の予定ではありません。最初と最後の月は期間の一部だけを含む場合があります。');hint.className='muted';box.append(hint);
   if(d.monthly.every(m=>finite(m.covered_jpy)&&m.covered_jpy>=0)&&Math.abs(d.monthly.reduce((sum,m)=>sum+m.covered_jpy,0)-d.covered_annual_jpy)<=1){monthlyBars(box,d.monthly,'権利落ち月別の配当参考額');
    let sum=0;const points=d.monthly.map(m=>{sum+=m.covered_jpy;return {x:Number(m.month.slice(0,4))*12+Number(m.month.slice(5,7)),y:sum,label:m.month};});box.append(el('h4','期間累計（取得済み分）'));linePlot(box,points,{label:'権利落ち月別の累計参考額',step:1,zero:true});}
   const max=Math.max(1,...d.monthly.map(m=>m.covered_jpy));
